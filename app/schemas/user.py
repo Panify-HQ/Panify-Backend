@@ -123,6 +123,7 @@ class UsuarioCrear(BaseModel):
         return self
 
 
+
 class UsuarioActualizar(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -151,7 +152,10 @@ class UsuarioActualizar(BaseModel):
         max_length=13,
         pattern=r"^(?:\+?57)?3\d{9}$",
     )
-    direccion: str | None = Field(default=None, min_length=1, max_length=150)
+    direccion: str | None = Field(
+        default=None, min_length=1, max_length=150
+    )
+    rol: UserRole | None = None
 
 
 class UsuarioEstadoActualizar(BaseModel):

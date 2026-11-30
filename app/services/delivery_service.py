@@ -231,6 +231,7 @@ class DeliveryService:
         fecha_fin: date | None,
         page: int,
         page_size: int,
+        estado: OrderState | None = None,
     ) -> dict:
         today = DeliveryService._now().date()
         fecha_fin = fecha_fin or fecha_inicio
@@ -246,28 +247,57 @@ class DeliveryService:
             Pedido.fechaHoraCreacion >= start,
             Pedido.fechaHoraCreacion < end,
         )
+        if estado is not None:
+            query = query.where(Pedido.estadoPedido == estado.value)
 
         total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
         orders = db.scalars(
-            query.options(selectinload(Pedido.cliente))
+            query.options(
+                selectinload(Pedido.cliente).selectinload(Cliente.usuarios),
+                selectinload(Pedido.domiciliario).selectinload(Domiciliario.usuarios),
+                selectinload(Pedido.detalles_pedido),
+            )
             .order_by(Pedido.fechaHoraCreacion.desc(), Pedido.idPedido.desc())
             .offset((page - 1) * page_size)
             .limit(page_size)
         ).all()
 
-        return {
-            "total": total,
-            "pagina": page,
-            "tamanoPagina": page_size,
-            "items": [
+        items = []
+        for order in orders:
+            customer_user = (
+                order.cliente.usuarios[0]
+                if order.cliente and order.cliente.usuarios
+                else None
+            )
+            courier_user = (
+                order.domiciliario.usuarios[0]
+                if order.domiciliario and order.domiciliario.usuarios
+                else None
+            )
+            total_order = sum(
+                (line.precioFijo * line.cantidad for line in order.detalles_pedido),
+                Decimal("0.00"),
+            )
+            items.append(
                 {
                     "idPedido": order.idPedido,
                     "estadoPedido": order.estadoPedido,
                     "fechaHoraCreacion": order.fechaHoraCreacion,
                     "direccion": order.cliente.direccion,
+                    "nombreCliente": DeliveryService._full_name(customer_user),
+                    "telefonoCelular": (
+                        customer_user.telefono if customer_user else None
+                    ),
+                    "nombreDomiciliario": DeliveryService._full_name(courier_user),
+                    "totalPedido": total_order,
                 }
-                for order in orders
-            ],
+            )
+
+        return {
+            "total": total,
+            "pagina": page,
+            "tamanoPagina": page_size,
+            "items": items,
         }
 
     @staticmethod

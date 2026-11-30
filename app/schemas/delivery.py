@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from app.schemas.order import OrderState
 
@@ -60,6 +60,10 @@ class DeliveryHistoryItem(BaseModel):
     estadoPedido: OrderState
     fechaHoraCreacion: datetime
     direccion: str
+    nombreCliente: str | None
+    telefonoCelular: str | None
+    nombreDomiciliario: str | None
+    totalPedido: Decimal
 
 
 class DeliveryHistoryResponse(BaseModel):
@@ -70,10 +74,6 @@ class DeliveryHistoryResponse(BaseModel):
 
 
 class DeliveryStatusUpdate(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={"examples": [{"estadoPedido": "Entregado"}]}
-    )
-
     estadoPedido: OrderState
 
 

@@ -1,7 +1,7 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cliente import Cliente
@@ -11,6 +11,7 @@ from app.models.usuario import Usuario
 from app.schemas.order import OrderState
 from app.schemas.user import UserRole
 from app.services.order_service import OrderService
+from app.models.domiciliario import Domiciliario
 
 
 class DeliveryServiceError(Exception):
@@ -39,41 +40,141 @@ class DeliveryService:
         return datetime.now()
 
     @staticmethod
-    def _wait_minutes(created_at: datetime, now: datetime) -> int:
-        seconds = (now - created_at).total_seconds()
-        return max(int(seconds // 60), 0)
+    def _full_name(user: Usuario | None) -> str | None:
+        if user is None:
+            return None
+        return f"{user.nombre} {user.apellido}"
 
     @staticmethod
-    def get_priority_queue(db: Session) -> dict:
-        now = DeliveryService._now()
-        orders = db.scalars(
-            select(Pedido)
-            .where(
-                Pedido.estadoPedido.in_(
-                    [
-                        OrderState.PENDIENTE.value,
-                        OrderState.EN_PREPARACION.value,
-                        OrderState.LISTO.value,
-                        OrderState.EN_CAMINO.value,
-                    ]
-                )
+    def get_priority_queue(
+        db: Session,
+        estado: OrderState | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict:
+        active_states = [
+            OrderState.PENDIENTE.value,
+            OrderState.EN_PREPARACION.value,
+            OrderState.LISTO.value,
+            OrderState.EN_CAMINO.value,
+        ]
+        query = select(Pedido)
+        if estado is not None:
+            query = query.where(Pedido.estadoPedido == estado.value)
+
+        if estado is not None and estado.value in (
+            OrderState.ENTREGADO.value,
+            OrderState.CANCELADO.value,
+        ):
+            ordering = (Pedido.fechaHoraCreacion.desc(), Pedido.idPedido.desc())
+        else:
+            ordering = (
+                case((Pedido.estadoPedido.in_(active_states), 0), else_=1),
+                Pedido.fechaHoraCreacion.asc(),
+                Pedido.idPedido.asc(),
             )
-            .options(selectinload(Pedido.cliente))
-            .order_by(Pedido.fechaHoraCreacion.asc(), Pedido.idPedido.asc())
+
+        total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+        counts = {
+            getattr(state, "value", state): amount
+            for state, amount in db.execute(
+                select(Pedido.estadoPedido, func.count()).group_by(Pedido.estadoPedido)
+            ).all()
+        }
+        orders = db.scalars(
+            query.options(
+                selectinload(Pedido.cliente).selectinload(Cliente.usuarios),
+                selectinload(Pedido.domiciliario).selectinload(Domiciliario.usuarios),
+                selectinload(Pedido.detalles_pedido),
+            )
+            .order_by(*ordering)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
         ).all()
 
-        items = [
-            {
-                "idPedido": order.idPedido,
-                "estadoPedido": order.estadoPedido,
-                "fechaHoraCreacion": order.fechaHoraCreacion,
-                "direccion": order.cliente.direccion,
-                "tiempoEsperaMinutos": DeliveryService._wait_minutes(
-                    order.fechaHoraCreacion, now
-                ),
-            }
-            for order in orders
-        ]
+        items = []
+        for order in orders:
+            customer_user = (
+                order.cliente.usuarios[0] if order.cliente.usuarios else None
+            )
+            courier_user = (
+                order.domiciliario.usuarios[0]
+                if order.domiciliario and order.domiciliario.usuarios
+                else None
+            )
+            total_order = sum(
+                (line.precioFijo * line.cantidad for line in order.detalles_pedido),
+                Decimal("0.00"),
+            )
+            items.append(
+                {
+                    "idPedido": order.idPedido,
+                    "fechaHoraCreacion": order.fechaHoraCreacion,
+                    "nombreCliente": DeliveryService._full_name(customer_user),
+                    "telefonoCelular": (
+                        customer_user.telefono if customer_user else None
+                    ),
+                    "nombreDomiciliario": DeliveryService._full_name(courier_user),
+                    "totalPedido": total_order,
+                    "estadoPedido": order.estadoPedido,
+                }
+            )
+
+        return {
+            "total": total,
+            "pagina": page,
+            "tamanoPagina": page_size,
+            "conteoPorEstado": {
+                state.value: counts.get(state.value, 0) for state in OrderState
+            },
+            "items": items,
+        }
+
+    @staticmethod
+    def get_couriers(db: Session) -> dict:
+        couriers = db.scalars(
+            select(Domiciliario)
+            .options(selectinload(Domiciliario.usuarios))
+            .order_by(Domiciliario.idDomiciliario.asc())
+        ).all()
+
+        counts = {
+            (courier_id, getattr(state, "value", state)): amount
+            for courier_id, state, amount in db.execute(
+                select(
+                    Pedido.domiciliario_idDomiciliario,
+                    Pedido.estadoPedido,
+                    func.count(),
+                )
+                .where(
+                    Pedido.domiciliario_idDomiciliario.is_not(None),
+                    Pedido.estadoPedido.in_(
+                        [OrderState.EN_CAMINO.value, OrderState.ENTREGADO.value]
+                    ),
+                )
+                .group_by(Pedido.domiciliario_idDomiciliario, Pedido.estadoPedido)
+            ).all()
+        }
+
+        items = []
+        for courier in couriers:
+            courier_user = courier.usuarios[0] if courier.usuarios else None
+            if courier_user is None:
+                continue
+            items.append(
+                {
+                    "idDomiciliario": courier.idDomiciliario,
+                    "nombreDomiciliario": DeliveryService._full_name(courier_user),
+                    "telefonoCelular": courier_user.telefono,
+                    "estadoDisponibilidad": courier.estadoDisponibilidad,
+                    "entregasAsignadas": counts.get(
+                        (courier.idDomiciliario, OrderState.EN_CAMINO.value), 0
+                    ),
+                    "entregasCompletadas": counts.get(
+                        (courier.idDomiciliario, OrderState.ENTREGADO.value), 0
+                    ),
+                }
+            )
 
         return {"total": len(items), "items": items}
 

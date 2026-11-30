@@ -15,7 +15,9 @@ from app.schemas.delivery import (
     DeliveryQueueResponse,
     DeliveryStatusResponse,
     DeliveryStatusUpdate,
+    DeliveryCourierResponse,
 )
+from app.schemas.order import OrderState
 from app.schemas.user import UserRole
 from app.services.delivery_service import (
     DeliveryConflictError,
@@ -26,10 +28,11 @@ from app.services.delivery_service import (
     DeliveryServiceError,
 )
 
-router = APIRouter(prefix="/deliveries", tags=["Deliveries"])
+router = APIRouter(prefix="/deliveries", tags=["Entregas"])
 
 
 def require_roles(*allowed_roles: UserRole):
+    """Dependencia reutilizable: permite el acceso solo a los roles indicados."""
     allowed = {role.value for role in allowed_roles}
 
     def checker(current_user: Usuario = Depends(get_current_user)) -> Usuario:
@@ -59,6 +62,24 @@ def _raise_delivery_error(error: DeliveryServiceError) -> NoReturn:
     operation_id="rf_006_1_prioridad_entregas",
 )
 def get_delivery_queue(
+    estadoPedido: OrderState | None = Query(default=None),
+    page: int = Query(
+        default=1,
+        ge=1,
+        openapi_examples={
+            "primera_pagina": {"summary": "Primera página", "value": 1},
+            "segunda_pagina": {"summary": "Segunda página", "value": 2},
+        },
+    ),
+    page_size: int = Query(
+        default=20,
+        ge=1,
+        le=100,
+        openapi_examples={
+            "veinte": {"summary": "Listar 20 pedidos", "value": 20},
+            "cincuenta": {"summary": "Listar 50 pedidos", "value": 50},
+        },
+    ),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(
         require_roles(
@@ -69,9 +90,28 @@ def get_delivery_queue(
         )
     ),
 ):
-    """Lista de entregas por antigüedad ."""
+    """RF-005.1: cola de despacho priorizada por antigüedad."""
     try:
-        return DeliveryService.get_priority_queue(db)
+        return DeliveryService.get_priority_queue(db, estadoPedido, page, page_size)
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        ) from error
+
+@router.get("/couriers", response_model=DeliveryCourierResponse)
+def get_delivery_couriers(
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(
+        require_roles(
+            UserRole.ADMINISTRADOR,
+            UserRole.SUPERADMIN,
+        )
+    ),
+):
+    """Domiciliarios con sus entregas asignadas y completadas."""
+    try:
+        return DeliveryService.get_couriers(db)
     except SQLAlchemyError as error:
         db.rollback()
         raise HTTPException(
@@ -129,7 +169,7 @@ def filter_delivery_history(
         )
     ),
 ):
-    """Filtrar pedidos por fecha rango de fechas."""
+    """RF-005.3: filtrar pedidos por fecha única o rango de fechas."""
     try:
         return DeliveryService.filter_history(
             db,
@@ -170,7 +210,7 @@ def get_order_details(
         )
     ),
 ):
-    """Detalles de pedido."""
+    """RF-005.4: datos de contacto del cliente y productos del pedido."""
     try:
         return DeliveryService.get_customer_info(db, idPedido, current_user)
     except DeliveryServiceError as error:
@@ -211,7 +251,7 @@ def update_order_status(
         )
     ),
 ):
-    """Actualizar estado del pedido."""
+    """RF-005.2: actualizar el estado del pedido."""
     try:
         return DeliveryService.update_order_status(
             db, idPedido, data.estadoPedido, current_user

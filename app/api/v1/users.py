@@ -37,6 +37,68 @@ def require_super_admin(
     return current_user
 
 
+def require_user_list_access(
+    current_user: Usuario = Depends(get_current_user),
+) -> Usuario:
+    if current_user.rol.nombre not in (
+        UserRole.SUPERADMIN.value,
+        UserRole.ADMINISTRADOR.value,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permisos para consultar usuarios.",
+        )
+
+    return current_user
+
+
+def puede_actualizar_usuario(
+    current_user: Usuario,
+    target_user: Usuario,
+    new_role: UserRole | None = None,
+) -> bool:
+    rol_actual = current_user.rol.nombre
+    rol_destino = target_user.rol.nombre
+
+    if rol_destino == UserRole.SUPERADMIN.value:
+        return False
+    if rol_actual == UserRole.SUPERADMIN.value:
+        return new_role != UserRole.SUPERADMIN
+    if rol_actual == UserRole.ADMINISTRADOR.value:
+        puede_editar_destino = (
+            rol_destino != UserRole.ADMINISTRADOR.value
+            or target_user.idUsuario == current_user.idUsuario
+        )
+        puede_asignar_rol = (
+            new_role not in (UserRole.ADMINISTRADOR, UserRole.SUPERADMIN)
+            or (
+                new_role == UserRole.ADMINISTRADOR
+                and rol_destino == UserRole.ADMINISTRADOR.value
+                and target_user.idUsuario == current_user.idUsuario
+            )
+        )
+        return puede_editar_destino and puede_asignar_rol
+    return False
+
+
+def puede_cambiar_estado_usuario(
+    current_user: Usuario,
+    target_user: Usuario,
+) -> bool:
+    if current_user.idUsuario == target_user.idUsuario:
+        return False
+
+    rol_actual = current_user.rol.nombre
+    rol_destino = target_user.rol.nombre
+    if rol_destino == UserRole.SUPERADMIN.value:
+        return False
+    if rol_actual == UserRole.SUPERADMIN.value:
+        return True
+    if rol_actual == UserRole.ADMINISTRADOR.value:
+        return rol_destino != UserRole.ADMINISTRADOR.value
+    return False
+
+
 @router.post(
     "/",
     response_model=UsuarioRespuesta,
@@ -116,7 +178,7 @@ def registrar_usuario(
 @router.get(
     "/",
     response_model=list[UserResponse],
-    dependencies=[Depends(require_super_admin)],
+    dependencies=[Depends(require_user_list_access)],
     summary="RF-002.1 - Consultar y listar usuarios",
     operation_id="rf_002_1_listar_usuarios",
 )
@@ -197,7 +259,6 @@ def get_user(
 @router.patch(
     "/{user_id}",
     response_model=UserResponse,
-    dependencies=[Depends(require_super_admin)],
     summary="RF-002.3 - Actualizar información de usuario",
     operation_id="rf_002_3_actualizar_usuario",
 )
@@ -219,8 +280,15 @@ def update_user(
         )
     ),
     db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
 ):
     try:
+        target_user = UserService.get_user(db, user_id)
+        if not puede_actualizar_usuario(current_user, target_user, data.rol):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permisos para editar este usuario.",
+            )
         return UserService.update_user(db, user_id, data)
     except UserNotFoundError as error:
         raise HTTPException(
@@ -262,9 +330,15 @@ def change_user_status(
         )
     ),
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_super_admin),
+    current_user: Usuario = Depends(get_current_user),
 ):
     try:
+        target_user = UserService.get_user(db, user_id)
+        if not puede_cambiar_estado_usuario(current_user, target_user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permisos para cambiar el estado de este usuario.",
+            )
         return UserService.change_status(
             db=db,
             user_id=user_id,

@@ -136,7 +136,7 @@ class UsuarioActualizar(BaseModel):
                 },
                 {
                     "direccion": "Carrera 10 #20-30",
-                }
+                },
             ]
         }
     )
@@ -144,6 +144,7 @@ class UsuarioActualizar(BaseModel):
     nombre: str | None = Field(default=None, min_length=2, max_length=45)
     apellido: str | None = Field(default=None, min_length=2, max_length=45)
     correo: EmailStr | None = None
+    rol: UserRole | None = None
     telefono: str | None = Field(
         default=None,
         min_length=10,

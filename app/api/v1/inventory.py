@@ -48,7 +48,7 @@ router = APIRouter(
     route_class=RutaInventario,
 )
 
-ROLES_GESTION = ("Administrador", "Panadero")
+ROLES_GESTION = ("Administrador", "Panadero", "Superadmin")
 
 
 def get_optional_user(
@@ -131,16 +131,7 @@ def actualizar_producto(
             "producto_1": {"summary": "Actualizar producto 1", "value": 1}
         },
     ),
-    datos: ProductoActualizar = Body(
-        openapi_examples=build_openapi_examples(
-            ProductoActualizar,
-            {
-                "actualizar_precio": "Actualizar precio",
-                "actualizar_stock": "Actualizar stock",
-                "actualizar_precio_y_stock": "Actualizar precio y stock",
-            },
-        )
-    ),
+       datos: ProductoActualizar = Body(),
     db: Session = Depends(get_db),
     _=Depends(require_roles(*ROLES_GESTION)),
 ):
@@ -293,7 +284,7 @@ def alertas_stock(
 
 
 @router.patch(
-    "	/products/{product_id}/deactivate",
+    "/products/{product_id}/deactivate",
     status_code=204,
     summary="RF-003.3 - Inactivar producto",
     operation_id="rf_003_3_inactivar_producto",
@@ -307,7 +298,7 @@ def inactivar_producto(
         },
     ),
     db: Session = Depends(get_db),
-    _=Depends(require_roles("Administrador")),
+    __=Depends(require_roles(*ROLES_GESTION)),
 ):
     svc.inactivar_producto(db, id_producto)
     return Response(status_code=204)

@@ -42,20 +42,11 @@ class ProductoCrear(BaseModel):
 
 
 class ProductoActualizar(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "precio": 4800,
-                },
-                {"stock": 25},
-                {"precio": 4800, "stock": 25},
-            ]
-        }
-    )
-
+    nombre: Optional[str] = Field(default=None, min_length=1, max_length=250)
+    categoria: Optional[str] = Field(default=None, max_length=250)
     precio: Optional[float] = Field(default=None, gt=0)
     stock: Optional[int] = Field(default=None, ge=0)
+    stockMinimo: Optional[int] = Field(default=None, ge=0)
 
 
 class ProductoOut(BaseModel):

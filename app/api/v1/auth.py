@@ -19,7 +19,13 @@ from app.infrastructure.database.session import get_db
 from app.models.revoked_token import RevokedToken
 from app.models.usuario import Usuario
 from app.schemas.auth import LoginRequest, TokenResponse
-from app.schemas.user import UserResponse
+from app.schemas.user import UserResponse, UserUpdate
+from app.services.user_service import (
+    UserAlreadyExistsError,
+    UserNotFoundError,
+    UserService,
+    UserServiceError,
+)
 
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
 
@@ -97,6 +103,53 @@ def get_my_profile(
     """Devuelve el perfil del usuario autenticado."""
 
     return current_user
+
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    summary="RF-002.5 - Actualizar perfil personal autenticado",
+    operation_id="rf_002_5_actualizar_perfil_personal",
+)
+def update_my_profile(
+    data: UserUpdate = Body(
+        openapi_examples=build_openapi_examples(
+            UserUpdate,
+            {
+                "actualizar_nombre": "Actualizar nombre personal",
+                "actualizar_contacto": "Actualizar correo y teléfono personales",
+                "actualizar_direccion": "Actualizar dirección personal",
+            },
+        )
+    ),
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user),
+) -> Usuario:
+    """Actualiza únicamente el perfil del usuario autenticado."""
+
+    if data.rol is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No puedes cambiar tu rol desde el perfil personal.",
+        )
+
+    try:
+        return UserService.update_user(db, current_user.idUsuario, data)
+    except UserNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        ) from error
+    except UserAlreadyExistsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error),
+        ) from error
+    except UserServiceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
 
 
 @router.post(

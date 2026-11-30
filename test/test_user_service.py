@@ -97,6 +97,38 @@ def test_user_service_updates_model_fields_and_customer_address():
         assert cliente.direccion == "Carrera 2"
 
 
+def test_user_service_changes_role_and_reuses_customer_profile():
+    engine = create_database()
+
+    with Session(engine) as db:
+        add_roles(db)
+        user = UserService.create_user(db, customer_data())
+        user_id = user.idUsuario
+
+        updated = UserService.update_user(
+            db,
+            user_id,
+            UserUpdate(rol=UserRole.PANADERO),
+        )
+
+        assert updated.rol.nombre == "Panadero"
+        assert updated.cliente_idCliente is None
+        assert updated.panadero_idPanadero == user_id
+        assert db.get(Cliente, user_id).direccion == "Calle 1"
+        assert db.get(Panadero, user_id).estadoActividad == "Inactivo"
+
+        updated = UserService.update_user(
+            db,
+            user_id,
+            UserUpdate(rol=UserRole.CLIENTE, direccion="Carrera 5"),
+        )
+
+        assert updated.rol.nombre == "Cliente"
+        assert updated.cliente_idCliente == user_id
+        assert updated.panadero_idPanadero is None
+        assert db.get(Cliente, user_id).direccion == "Carrera 5"
+
+
 def test_superadmin_can_be_updated_and_deactivated():
     engine = create_database()
 

@@ -145,43 +145,66 @@ class UserService:
         user = UserService.get_user(db, user_id)
 
         changes = data.model_dump(exclude_unset=True)
-        if "correo" in changes:
-            if changes["correo"] is None:
-                raise UserServiceError("El correo no puede ser nulo.")
-
-            email = str(changes["correo"]).strip().lower()
-            existing = UserRepository.get_by_email(db, email)
-            if existing is not None and existing.idUsuario != user.idUsuario:
-                raise UserAlreadyExistsError(
-                    "Ese correo electrónico ya está registrado."
-                )
-            changes["correo"] = email
-
         actualiza_direccion = "direccion" in changes
         direccion = changes.pop("direccion", None)
-        cliente = None
-        if actualiza_direccion:
-            if direccion is None or not direccion.strip():
-                raise UserServiceError("La dirección no puede ser nula ni vacía.")
-            if user.cliente_idCliente is None:
-                raise UserServiceError(
-                    "Solo se puede actualizar la dirección de un cliente."
-                )
-            cliente = db.get(Cliente, user.cliente_idCliente)
-            if cliente is None:
-                raise UserServiceError("No se encontró el perfil del cliente.")
-
-        for field, value in changes.items():
-            if value is None:
-                raise UserServiceError(f"{field} no puede ser nulo.")
-            if isinstance(value, str):
-                value = value.strip()
-            setattr(user, field, value)
-
-        if cliente is not None:
-            cliente.direccion = direccion.strip()
+        nuevo_rol = changes.pop("rol", None)
 
         try:
+            if "correo" in changes:
+                if changes["correo"] is None:
+                    raise UserServiceError("El correo no puede ser nulo.")
+
+                email = str(changes["correo"]).strip().lower()
+                existing = UserRepository.get_by_email(db, email)
+                if existing is not None and existing.idUsuario != user.idUsuario:
+                    raise UserAlreadyExistsError(
+                        "Ese correo electrónico ya está registrado."
+                    )
+                changes["correo"] = email
+
+            rol_actualizado = None
+            if "rol" in data.model_fields_set:
+                if nuevo_rol is None:
+                    raise UserServiceError("El rol no puede ser nulo.")
+                if nuevo_rol == UserRole.SUPERADMIN:
+                    raise UserServiceError(
+                        "No se puede asignar el rol de Superadmin."
+                    )
+
+                rol_actualizado = db.scalar(
+                    select(Rol).where(Rol.nombre == nuevo_rol.value)
+                )
+                if rol_actualizado is None:
+                    raise UserRoleNotFoundError(
+                        f"El rol {nuevo_rol.value} no está configurado."
+                    )
+
+            cambio_de_rol = (
+                rol_actualizado is not None
+                and rol_actualizado.idRol != user.Rol_idRol
+            )
+            if cambio_de_rol:
+                UserService._asignar_perfil_por_rol(
+                    db=db,
+                    user=user,
+                    role=nuevo_rol,
+                    direccion=direccion if actualiza_direccion else None,
+                )
+                user.Rol_idRol = rol_actualizado.idRol
+            elif actualiza_direccion:
+                UserService._actualizar_direccion_cliente(
+                    db=db,
+                    user=user,
+                    direccion=direccion,
+                )
+
+            for field, value in changes.items():
+                if value is None:
+                    raise UserServiceError(f"{field} no puede ser nulo.")
+                if isinstance(value, str):
+                    value = value.strip()
+                setattr(user, field, value)
+
             db.commit()
             db.refresh(user)
             return user
@@ -194,6 +217,73 @@ class UserService:
         except Exception:
             db.rollback()
             raise
+
+    @staticmethod
+    def _actualizar_direccion_cliente(
+        db: Session,
+        user: Usuario,
+        direccion: str | None,
+    ) -> None:
+        if direccion is None or not direccion.strip():
+            raise UserServiceError("La dirección no puede ser nula ni vacía.")
+        if user.cliente_idCliente is None:
+            raise UserServiceError(
+                "Solo se puede actualizar la dirección de un cliente."
+            )
+        cliente = db.get(Cliente, user.cliente_idCliente)
+        if cliente is None:
+            raise UserServiceError("No se encontró el perfil del cliente.")
+        cliente.direccion = direccion.strip()
+
+    @staticmethod
+    def _asignar_perfil_por_rol(
+        db: Session,
+        user: Usuario,
+        role: UserRole,
+        direccion: str | None,
+    ) -> None:
+        user.cliente_idCliente = None
+        user.panadero_idPanadero = None
+        user.domiciliario_idDomiciliario = None
+
+        if role == UserRole.CLIENTE:
+            profile = db.get(Cliente, user.idUsuario)
+            if profile is None:
+                if direccion is None or not direccion.strip():
+                    raise UserServiceError(
+                        "La dirección es obligatoria para asignar el rol Cliente."
+                    )
+                profile = Cliente(
+                    idCliente=user.idUsuario,
+                    tipoCliente="Nuevo",
+                    direccion=direccion.strip(),
+                )
+                db.add(profile)
+            elif direccion is not None:
+                if not direccion.strip():
+                    raise UserServiceError(
+                        "La dirección no puede ser nula ni vacía."
+                    )
+                profile.direccion = direccion.strip()
+            user.cliente_idCliente = profile.idCliente
+        elif role == UserRole.PANADERO:
+            profile = db.get(Panadero, user.idUsuario)
+            if profile is None:
+                profile = Panadero(
+                    idPanadero=user.idUsuario,
+                    estadoActividad="Inactivo",
+                )
+                db.add(profile)
+            user.panadero_idPanadero = profile.idPanadero
+        elif role == UserRole.DOMICILIARIO:
+            profile = db.get(Domiciliario, user.idUsuario)
+            if profile is None:
+                profile = Domiciliario(
+                    idDomiciliario=user.idUsuario,
+                    estadoDisponibilidad="Libre",
+                )
+                db.add(profile)
+            user.domiciliario_idDomiciliario = profile.idDomiciliario
 
     @staticmethod
     def change_status(

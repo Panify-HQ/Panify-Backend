@@ -97,7 +97,8 @@ Los nombres de operación de Swagger identifican los requisitos funcionales (RF)
 | RF / Nombre en Swagger | Método y endpoint | Acceso | Función |
 | --- | --- | --- | --- |
 | RF-001.2 — Iniciar sesión | `POST /api/v1/auth/login` | Público | Valida correo y contraseña y devuelve un JWT. |
-| RF-002.5 — Perfil personal autenticado | `GET /api/v1/auth/me` | JWT | Consulta el perfil del usuario autenticado; no lo edita. |
+| RF-002.5 — Consultar perfil personal | `GET /api/v1/auth/me` | JWT | Consulta el perfil del usuario autenticado. |
+| RF-002.5 — Actualizar perfil personal | `PATCH /api/v1/auth/me` | JWT | Actualiza únicamente el perfil del usuario autenticado. |
 | Técnico — Cerrar sesión | `POST /api/v1/auth/logout` | JWT | Revoca el token actual. |
 | RF-001.3 — Solicitar recuperación de contraseña | `POST /api/v1/auth/forgot-password` | Público | Solicita por correo un código de recuperación. |
 | RF-001.4 — Restablecer contraseña | `POST /api/v1/auth/reset-password` | Público | Valida el código y establece una nueva contraseña. |
@@ -109,10 +110,10 @@ La API no expone operaciones `DELETE`; las bajas o desactivaciones se realizan m
 | RF / Nombre en Swagger | Método y endpoint | Acceso | Función |
 | --- | --- | --- | --- |
 | RF-001.1 / RF-002.2 — Registrar usuario | `POST /api/v1/users/` | Público para clientes; personal requiere Administrador o Superadmin; crear Administrador requiere Superadmin | Registra un usuario según el rol solicitado. |
-| RF-002.1 — Consultar y listar usuarios | `GET /api/v1/users/` | Superadmin | Lista usuarios; admite `role`, `is_active`, `skip` y `limit`. |
+| RF-002.1 — Consultar y listar usuarios | `GET /api/v1/users/` | Administrador y Superadmin | Lista usuarios; admite `role`, `is_active`, `skip` y `limit`. |
 | RF-002.1 — Consultar usuario por ID | `GET /api/v1/users/{user_id}` | Superadmin | Consulta un usuario por ID. |
-| RF-002.3 — Actualizar información de usuario | `PATCH /api/v1/users/{user_id}` | Superadmin | Actualiza los datos permitidos del usuario. |
-| RF-002.3 — Actualizar estado de usuario | `PATCH /api/v1/users/{user_id}/status` | Superadmin | Activa o desactiva un usuario. |
+| RF-002.3 — Actualizar información y rol de usuario | `PATCH /api/v1/users/{user_id}` | Superadmin; Administrador excepto otros Administradores y Superadmin, y sin asignar roles administrativos | Actualiza los datos permitidos y asigna el rol seleccionado. |
+| RF-002.3 — Actualizar estado de usuario | `PATCH /api/v1/users/{user_id}/status` | Superadmin; Administrador excepto cuentas Administrador y Superadmin | Activa o desactiva un usuario distinto al usuario autenticado. |
 
 ### Inventario y productos
 
@@ -163,7 +164,7 @@ En recibos, Cliente solo ve los propios; Domiciliario, los pedidos que tiene asi
 
 ### RF sin endpoint específico
 
-El backend actual no tiene una ruta dedicada para asignar o cambiar roles (RF-002.4), editar el perfil propio (RF-002.5; `GET /auth/me` solo lo consulta), filtrar recibos por fecha (RF-005.5), generar reportes operativos (RF-005.6), registrar observaciones (RF-006.5) ni registrar tiempos de preparación (RF-006.6). No se añadieron rutas nuevas para esos requisitos.
+La asignación y el cambio de rol (RF-002.4) se realizan mediante `PATCH /api/v1/users/{user_id}`. El backend actual no tiene rutas específicas para filtrar recibos por fecha (RF-005.5), generar reportes operativos (RF-005.6), registrar observaciones (RF-006.5) ni registrar tiempos de preparación (RF-006.6).
 
 ---
 

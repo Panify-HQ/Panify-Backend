@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -8,15 +9,34 @@ from app.schemas.order import OrderState
 
 class DeliveryQueueItem(BaseModel):
     idPedido: int
-    estadoPedido: OrderState
     fechaHoraCreacion: datetime
-    direccion: str
-    tiempoEsperaMinutos: int
+    nombreCliente: str | None
+    telefonoCelular: str | None
+    nombreDomiciliario: str | None
+    totalPedido: Decimal
+    estadoPedido: OrderState
 
 
 class DeliveryQueueResponse(BaseModel):
     total: int
+    pagina: int
+    tamanoPagina: int
+    conteoPorEstado: dict[str, int]
     items: list[DeliveryQueueItem]
+
+
+class DeliveryCourierItem(BaseModel):
+    idDomiciliario: int
+    nombreDomiciliario: str
+    telefonoCelular: str
+    estadoDisponibilidad: Literal["Libre", "Ocupado", "Inactivo"]
+    entregasAsignadas: int
+    entregasCompletadas: int
+
+
+class DeliveryCourierResponse(BaseModel):
+    total: int
+    items: list[DeliveryCourierItem]
 
 
 class DeliveryProductItem(BaseModel):

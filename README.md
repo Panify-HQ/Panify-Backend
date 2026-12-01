@@ -128,6 +128,39 @@ La API no expone operaciones `DELETE`; las bajas o desactivaciones se realizan m
 | RF-003.7 — Alertas de stock bajo | `GET /api/v1/inventory/alerts` | Administrador o Panadero | Lista productos con inventario bajo; acepta el parámetro opcional `umbral`. |
 | RF-003.3 — Inactivar producto | Ruta declarada con un tab antes de `/products/{product_id}/deactivate` | Administrador | Inactiva un producto; la ruta actual requiere corrección. |
 
+### Imágenes de productos (Cloudinary)
+
+Las imágenes se cargan directamente desde el navegador a Cloudinary, pero el
+backend firma la petición. El API Secret nunca se entrega al frontend. El endpoint
+`POST /api/v1/uploads/cloudinary-signature` solo está disponible para
+Administrador, Superadmin y Panadero; fija la carpeta `panify/productos`.
+
+Para activar la función:
+
+1. En Cloudinary, crea el upload preset **`panify-productos`** con modo **Signed**.
+   Limita los formatos a JPG, PNG y WebP y el tamaño máximo a 5 MB. La carpeta se
+   establece desde el backend.
+2. Copia las credenciales del Dashboard a `.env` (no al repositorio):
+
+   ```dotenv
+   CLOUDINARY_CLOUD_NAME=gwqq7h39
+   CLOUDINARY_API_KEY=tu_api_key
+   CLOUDINARY_API_SECRET=tu_api_secret
+   CLOUDINARY_UPLOAD_PRESET=panify-productos
+   ```
+
+3. Aplica la migración de productos y reinicia el backend:
+
+   ```bash
+   alembic upgrade head
+   ```
+
+La respuesta del endpoint firmado contiene `cloudName`, `apiKey`, `timestamp`,
+`signature`, `folder` y `uploadPreset`. Al subir un producto, la API persiste la
+URL segura de Cloudinary en `productos.imagenUrl`, y la incluye como `imagenUrl`
+en las respuestas de inventario. Si faltan credenciales o el preset no coincide,
+el endpoint responde `503`.
+
 ### Pedidos
 
 | RF / Nombre en Swagger | Método y endpoint | Acceso | Función |

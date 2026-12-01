@@ -35,11 +35,28 @@ def test_superadmin_can_manage_products_and_view_stock_alerts():
                     "nombre": "Pan de prueba",
                     "precio": 1250,
                     "stockInicial": 0,
+                    "imagenUrl": "https://res.cloudinary.com/gwqq7h39/image/upload/panify/productos/pan.jpg",
                 },
+            )
+            product_id = create_response.json()["id"]
+            update_response = client.patch(
+                f"/api/v1/inventory/products/{product_id}",
+                json={
+                    "imagenUrl": "https://res.cloudinary.com/gwqq7h39/image/upload/panify/productos/pan-actualizado.jpg"
+                },
+            )
+            clear_image_response = client.patch(
+                f"/api/v1/inventory/products/{product_id}",
+                json={"imagenUrl": None},
             )
             alerts_response = client.get("/api/v1/inventory/alerts")
 
         assert create_response.status_code == 201
+        assert create_response.json()["imagenUrl"].endswith("/pan.jpg")
+        assert update_response.status_code == 200
+        assert update_response.json()["imagenUrl"].endswith("/pan-actualizado.jpg")
+        assert clear_image_response.status_code == 200
+        assert clear_image_response.json()["imagenUrl"] is None
         assert alerts_response.status_code == 200
         assert [product["nombre"] for product in alerts_response.json()] == [
             "Pan de prueba"

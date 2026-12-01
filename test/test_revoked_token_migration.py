@@ -24,6 +24,9 @@ def test_latest_migrations_match_models_and_downgrade():
     receipt_migration = load_migration(
         "1c8b7f4a2d90_update_order_states_and_receipts.py"
     )
+    product_image_migration = load_migration(
+        "2d3f8a71c4b9_add_imagen_url_to_productos.py"
+    )
     engine = create_engine("sqlite:///:memory:")
 
     with engine.begin() as connection:
@@ -31,6 +34,7 @@ def test_latest_migrations_match_models_and_downgrade():
             initial.upgrade()
             revoked_tokens.upgrade()
             receipt_migration.upgrade()
+            product_image_migration.upgrade()
 
         differences = compare_metadata(
             MigrationContext.configure(
@@ -43,6 +47,7 @@ def test_latest_migrations_match_models_and_downgrade():
         assert "revoked_tokens" in inspect(connection).get_table_names()
 
         with Operations.context(MigrationContext.configure(connection)):
+            product_image_migration.downgrade()
             receipt_migration.downgrade()
             revoked_tokens.downgrade()
             initial.downgrade()

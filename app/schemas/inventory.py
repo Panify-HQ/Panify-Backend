@@ -39,6 +39,7 @@ class ProductoCrear(BaseModel):
     stockInicial: int = Field(ge=0)
     categoria: str = Field(default="General", min_length=1, max_length=250)
     descripcion: str | None = Field(default=None, max_length=250)
+    imagenUrl: str | None = Field(default=None, max_length=2048)
 
 
 class ProductoActualizar(BaseModel):
@@ -47,6 +48,7 @@ class ProductoActualizar(BaseModel):
     precio: Optional[float] = Field(default=None, gt=0)
     stock: Optional[int] = Field(default=None, ge=0)
     stockMinimo: Optional[int] = Field(default=None, ge=0)
+    imagenUrl: Optional[str] = Field(default=None, max_length=2048)
 
 
 class ProductoOut(BaseModel):
@@ -59,6 +61,7 @@ class ProductoOut(BaseModel):
     stockMinimo: int
     estadoStock: str
     estado: Optional[str]
+    imagenUrl: str | None
 
     model_config = {"from_attributes": True}
 
@@ -105,4 +108,5 @@ def a_producto_out(p: Productos) -> ProductoOut:
         stockMinimo=minimo,
         estadoStock=calcular_estado_stock(stock, minimo),
         estado=p.estado,
+        imagenUrl=p.imagenUrl,
     )

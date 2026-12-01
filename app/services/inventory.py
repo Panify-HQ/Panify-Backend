@@ -81,6 +81,7 @@ def crear_producto(
     stock_inicial: int,
     categoria: str,
     descripcion: str | None = None,
+    imagen_url: str | None = None,
 ) -> Productos:
     nombre_existente = db.scalar(
         select(Productos.idProducto).where(Productos.nombre == nombre)
@@ -94,6 +95,7 @@ def crear_producto(
         estado=ESTADO_ACTIVO,
         categoria=categoria,
         descripcion=descripcion,
+        imagenUrl=imagen_url,
     )
     producto.inventarios.append(
         Inventarios(stockActual=stock_inicial, stockMinimo=0)
@@ -113,8 +115,9 @@ def actualizar_producto(
     nombre: str | None = None,
     categoria: str | None = None,
     stock_minimo: int | None = None,
+    imagen_url: str | None = None,
 ) -> Productos:
-    cambios = (precio, stock, nombre, categoria, stock_minimo)
+    cambios = (precio, stock, nombre, categoria, stock_minimo, imagen_url)
     if all(valor is None for valor in cambios):
         raise DatosInvalidos("Nada que actualizar")
 
@@ -135,6 +138,8 @@ def actualizar_producto(
         producto.precio = precio
     if categoria is not None:
         producto.categoria = categoria
+    if imagen_url is not None:
+        producto.imagenUrl = imagen_url or None
 
     if stock is not None or stock_minimo is not None:
         inventario = inventario_de(producto)

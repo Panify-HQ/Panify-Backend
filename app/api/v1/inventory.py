@@ -113,6 +113,7 @@ def crear_producto(
         stock_inicial=datos.stockInicial,
         categoria=datos.categoria,
         descripcion=datos.descripcion,
+        imagen_url=datos.imagenUrl,
     )
     return a_producto_out(producto)
 
@@ -131,10 +132,14 @@ def actualizar_producto(
             "producto_1": {"summary": "Actualizar producto 1", "value": 1}
         },
     ),
-       datos: ProductoActualizar = Body(),
+    datos: ProductoActualizar = Body(),
     db: Session = Depends(get_db),
     _=Depends(require_roles(*ROLES_GESTION)),
 ):
+    imagen_url = None
+    if "imagenUrl" in datos.model_fields_set:
+        imagen_url = datos.imagenUrl or ""
+
     producto = svc.actualizar_producto(
         db,
         id_producto,
@@ -143,6 +148,7 @@ def actualizar_producto(
         nombre=datos.nombre,
         categoria=datos.categoria,
         stock_minimo=datos.stockMinimo,
+        imagen_url=imagen_url,
     )
     return a_producto_out(producto)
 

@@ -74,8 +74,8 @@ class UsuarioCrear(BaseModel):
     contrasena: str = Field(min_length=8, max_length=128)
     telefono: str = Field(
         min_length=10,
-        max_length=13,
-        pattern=r"^(?:\+?57)?3\d{9}$",
+        max_length=10,
+        pattern=r"^3\d{9}$",
     )
     direccion: str | None = Field(default=None, min_length=1, max_length=150)
     rol: UserRole = UserRole.CLIENTE
@@ -149,8 +149,8 @@ class UsuarioActualizar(BaseModel):
     telefono: str | None = Field(
         default=None,
         min_length=10,
-        max_length=13,
-        pattern=r"^(?:\+?57)?3\d{9}$",
+        max_length=10,
+        pattern=r"^3\d{9}$",
     )
     direccion: str | None = Field(
         default=None, min_length=1, max_length=150

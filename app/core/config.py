@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     SMTP_FROM_NAME: str = "Panify"
 
+    # Configuración de cargas firmadas de imágenes en Cloudinary.
+    CLOUDINARY_CLOUD_NAME: str | None = None
+    CLOUDINARY_API_KEY: str | None = None
+    CLOUDINARY_API_SECRET: str | None = None
+    CLOUDINARY_UPLOAD_PRESET: str | None = None
 
 
 @lru_cache

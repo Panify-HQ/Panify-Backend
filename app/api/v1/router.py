@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, deliveries, orders, receipts, users, inventory
+from app.api.v1 import auth, deliveries, orders, receipts, users, inventory, uploads
 from app.api.v1.password_reset import router as password_reset_router
 
 api_router = APIRouter()
@@ -15,3 +15,4 @@ api_router.include_router(orders.router)
 api_router.include_router(receipts.router)
 api_router.include_router(inventory.router)
 api_router.include_router(deliveries.router)
+api_router.include_router(uploads.router)

@@ -33,12 +33,12 @@ def valid_registration_data(**overrides):
     return data
 
 
-def test_registration_schema_accepts_field_limits_and_colombian_phone():
+def test_registration_schema_accepts_field_limits_and_numeric_colombian_phone():
     usuario = UsuarioCrear(
         **valid_registration_data(
             nombre="N" * 45,
             apellido="A" * 45,
-            telefono="+573001234567",
+            telefono="3001234567",
             direccion="D" * 150,
         )
     )
@@ -55,7 +55,7 @@ def test_registration_schema_accepts_field_limits_and_colombian_phone():
         {"apellido": "A" * 46},
         {"telefono": "300123456A"},
         {"telefono": "300123456"},
-        {"telefono": "+57300123456"},
+        {"telefono": "+573001234567"},
         {"direccion": "D" * 151},
     ],
 )

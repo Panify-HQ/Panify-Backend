@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.order import OrderState
 
@@ -80,3 +80,38 @@ class DeliveryStatusUpdate(BaseModel):
 class DeliveryStatusResponse(BaseModel):
     idPedido: int
     estadoPedido: OrderState
+
+
+class DeliveryAssignRequest(BaseModel):
+    domiciliario_idDomiciliario: int = Field(gt=0)
+
+
+class DeliveryAssignResponse(BaseModel):
+    idPedido: int
+    estadoPedido: OrderState
+    domiciliario_idDomiciliario: int
+    urlRutaGoogle: str
+
+
+class DeliveryRouteProduct(BaseModel):
+    nombreProducto: str | None
+    cantidad: int
+    precioFijo: Decimal
+    subtotal: Decimal
+
+
+class DeliveryRouteItem(BaseModel):
+    idRutaEntrega: int
+    idPedido: int
+    fechaHoraCreacion: datetime
+    nombreCliente: str | None
+    telefonoCelular: str | None
+    direccion: str
+    urlRutaGoogle: str
+    productos: list[DeliveryRouteProduct]
+    totalPedido: Decimal
+
+
+class DeliveryRouteResponse(BaseModel):
+    total: int
+    items: list[DeliveryRouteItem]

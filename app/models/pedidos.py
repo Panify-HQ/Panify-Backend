@@ -45,4 +45,7 @@ class Pedido(Base):
     recibo: Mapped["Recibos | None"] = relationship(
         back_populates="pedido", uselist=False
     )
-    paradas_ruta: Mapped[list["RutaParada"]] = relationship(back_populates="pedido")
+    
+    ruta_entrega: Mapped["RutaEntrega | None"] = relationship(
+        back_populates="pedido", uselist=False
+    )

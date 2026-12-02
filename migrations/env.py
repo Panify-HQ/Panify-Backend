@@ -19,7 +19,6 @@ from app.models import (
     RevokedToken,
     Rol,
     RutaEntrega,
-    RutaParada,
     Usuario,
     CodigoRestablecimiento,
 )

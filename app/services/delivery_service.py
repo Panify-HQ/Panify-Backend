@@ -1,7 +1,8 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from urllib.parse import quote
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cliente import Cliente
@@ -12,6 +13,7 @@ from app.schemas.order import OrderState
 from app.schemas.user import UserRole
 from app.services.order_service import OrderService
 from app.models.domiciliario import Domiciliario
+from app.models.rutasEntrega import RutaEntrega
 
 
 class DeliveryServiceError(Exception):
@@ -51,6 +53,7 @@ class DeliveryService:
         estado: OrderState | None = None,
         page: int = 1,
         page_size: int = 20,
+        buscar: str | None = None,
     ) -> dict:
         active_states = [
             OrderState.PENDIENTE.value,
@@ -61,6 +64,26 @@ class DeliveryService:
         query = select(Pedido)
         if estado is not None:
             query = query.where(Pedido.estadoPedido == estado.value)
+
+        texto = (buscar or "").strip()
+        if texto:
+            patron = f"%{texto}%"
+            condiciones = [
+                Pedido.cliente.has(
+                    Cliente.usuarios.any(
+                        or_(
+                            Usuario.nombre.ilike(patron),
+                            Usuario.apellido.ilike(patron),
+                            Usuario.telefono.ilike(patron),
+                        )
+                    )
+                )
+            ]
+            # Acepta el código de la app (ORD-012) o el número de pedido (12).
+            numero = texto.upper().removeprefix("ORD-").lstrip("0")
+            if numero.isdigit():
+                condiciones.append(Pedido.idPedido == int(numero))
+            query = query.where(or_(*condiciones))
 
         if estado is not None and estado.value in (
             OrderState.ENTREGADO.value,
@@ -131,12 +154,11 @@ class DeliveryService:
         }
 
     @staticmethod
-    def get_couriers(db: Session) -> dict:
-        couriers = db.scalars(
-            select(Domiciliario)
-            .options(selectinload(Domiciliario.usuarios))
-            .order_by(Domiciliario.idDomiciliario.asc())
-        ).all()
+    def get_couriers(db: Session, domiciliario_id: int | None = None) -> dict:
+        query = select(Domiciliario).options(selectinload(Domiciliario.usuarios))
+        if domiciliario_id is not None:
+            query = query.where(Domiciliario.idDomiciliario == domiciliario_id)
+        couriers = db.scalars(query.order_by(Domiciliario.idDomiciliario.asc())).all()
 
         counts = {
             (courier_id, getattr(state, "value", state)): amount
@@ -232,6 +254,7 @@ class DeliveryService:
         page: int,
         page_size: int,
         estado: OrderState | None = None,
+        domiciliario_id: int | None = None,
     ) -> dict:
         today = DeliveryService._now().date()
         fecha_fin = fecha_fin or fecha_inicio
@@ -249,6 +272,8 @@ class DeliveryService:
         )
         if estado is not None:
             query = query.where(Pedido.estadoPedido == estado.value)
+        if domiciliario_id is not None:
+            query = query.where(Pedido.domiciliario_idDomiciliario == domiciliario_id)
 
         total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
         orders = db.scalars(
@@ -335,21 +360,14 @@ class DeliveryService:
 
             current_state = order.estadoPedido
             if new_state.value == OrderState.CANCELADO.value:
-                if current_state in (
-                    OrderState.ENTREGADO.value,
-                    OrderState.CANCELADO.value,
-                ):
-                    raise DeliveryConflictError()
-                OrderService._restore_stock(db, order)
+                raise DeliveryInvalidError()
             elif next_state.get(current_state) != new_state.value:
                 raise DeliveryConflictError()
 
-            if (
-                new_state.value == OrderState.EN_CAMINO.value
-                and is_courier
-                and assigned_id is None
-            ):
-                order.domiciliario_idDomiciliario = own_id
+            # En camino solo se llega con asignación (POST /deliveries/{id}/asignar),
+            # que también crea la fila de ruta del domiciliario.
+            if new_state.value == OrderState.EN_CAMINO.value and assigned_id is None:
+                raise DeliveryInvalidError()
 
             order.estadoPedido = new_state.value
             db.commit()
@@ -357,3 +375,115 @@ class DeliveryService:
         except Exception:
             db.rollback()
             raise
+
+    @staticmethod
+    def _maps_url(address: str) -> str:
+        return f"https://www.google.com/maps/search/?api=1&query={quote(address)}"
+
+    @staticmethod
+    def assign_courier(db: Session, order_id: int, courier_id: int) -> dict:
+        try:
+            order = db.scalar(
+                select(Pedido)
+                .where(Pedido.idPedido == order_id)
+                .options(selectinload(Pedido.cliente))
+                .with_for_update()
+            )
+            if order is None:
+                raise DeliveryNotFoundError()
+            if order.estadoPedido != OrderState.LISTO.value:
+                raise DeliveryConflictError()
+
+            courier = db.get(Domiciliario, courier_id)
+            if courier is None:
+                raise DeliveryNotFoundError()
+            if courier.estadoDisponibilidad != "Libre":
+                raise DeliveryConflictError()
+
+            url = DeliveryService._maps_url(order.cliente.direccion)
+            order.domiciliario_idDomiciliario = courier.idDomiciliario
+            order.estadoPedido = OrderState.EN_CAMINO.value
+
+            route = db.scalar(
+                select(RutaEntrega).where(RutaEntrega.pedido_idPedido == order.idPedido)
+            )
+            if route is None:
+                db.add(
+                    RutaEntrega(
+                        pedido_idPedido=order.idPedido,
+                        domiciliarios_idDomiciliario=courier.idDomiciliario,
+                        urlRutaGoogle=url,
+                    )
+                )
+            else:
+                route.domiciliarios_idDomiciliario = courier.idDomiciliario
+                route.urlRutaGoogle = url
+
+            db.commit()
+            return {
+                "idPedido": order.idPedido,
+                "estadoPedido": order.estadoPedido,
+                "domiciliario_idDomiciliario": courier.idDomiciliario,
+                "urlRutaGoogle": url,
+            }
+        except Exception:
+            db.rollback()
+            raise
+
+    @staticmethod
+    def get_my_route(db: Session, current_user: Usuario) -> dict:
+        own_id = current_user.domiciliario_idDomiciliario
+        if own_id is None:
+            raise DeliveryForbiddenError()
+
+        routes = db.scalars(
+            select(RutaEntrega)
+            .join(RutaEntrega.pedido)
+            .where(
+                RutaEntrega.domiciliarios_idDomiciliario == own_id,
+                Pedido.estadoPedido == OrderState.EN_CAMINO.value,
+            )
+            .options(
+                selectinload(RutaEntrega.pedido)
+                .selectinload(Pedido.cliente)
+                .selectinload(Cliente.usuarios),
+                selectinload(RutaEntrega.pedido)
+                .selectinload(Pedido.detalles_pedido)
+                .selectinload(DetallePedido.producto),
+            )
+            .order_by(Pedido.fechaHoraCreacion.asc(), Pedido.idPedido.asc())
+        ).all()
+
+        items = []
+        for route in routes:
+            order = route.pedido
+            customer_user = (
+                order.cliente.usuarios[0]
+                if order.cliente and order.cliente.usuarios
+                else None
+            )
+            productos = [
+                {
+                    "nombreProducto": line.producto.nombre if line.producto else None,
+                    "cantidad": line.cantidad,
+                    "precioFijo": line.precioFijo,
+                    "subtotal": Decimal(line.cantidad) * line.precioFijo,
+                }
+                for line in order.detalles_pedido
+            ]
+            items.append(
+                {
+                    "idRutaEntrega": route.idRutasEntrega,
+                    "idPedido": order.idPedido,
+                    "fechaHoraCreacion": order.fechaHoraCreacion,
+                    "nombreCliente": DeliveryService._full_name(customer_user),
+                    "telefonoCelular": customer_user.telefono if customer_user else None,
+                    "direccion": order.cliente.direccion,
+                    "urlRutaGoogle": route.urlRutaGoogle,
+                    "productos": productos,
+                    "totalPedido": sum(
+                        (p["subtotal"] for p in productos), Decimal("0.00")
+                    ),
+                }
+            )
+        return {"total": len(items), "items": items}

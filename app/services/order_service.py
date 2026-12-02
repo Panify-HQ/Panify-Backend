@@ -11,7 +11,6 @@ from app.models.domiciliario import Domiciliario
 from app.models.inventarios import Inventarios
 from app.models.pedidos import Pedido
 from app.models.productos import Productos
-from app.models.rutasParada import RutaParada
 from app.models.usuario import Usuario
 from app.schemas.order import OrderCreate, OrderState, OrderStatusUpdate
 from app.schemas.user import UserRole
@@ -93,7 +92,7 @@ class OrderService:
             selectinload(Pedido.domiciliario).selectinload(Domiciliario.usuarios),
             selectinload(Pedido.detalles_pedido).selectinload(DetallePedido.producto),
             selectinload(Pedido.recibo),
-            selectinload(Pedido.paradas_ruta).selectinload(RutaParada.ruta_entrega),
+            selectinload(Pedido.ruta_entrega),
         )
 
     @staticmethod

@@ -155,6 +155,7 @@ class UsuarioActualizar(BaseModel):
     direccion: str | None = Field(
         default=None, min_length=1, max_length=150
     )
+    fotoPerfilUrl: str | None = Field(default=None, min_length=1, max_length=2048)
     rol: UserRole | None = None
 
 
@@ -172,6 +173,7 @@ class UsuarioRespuesta(BaseModel):
     apellido: str
     correo: EmailStr
     telefono: str
+    fotoPerfilUrl: str | None = None
     direccion: str | None = None
     estado: str
     Rol_idRol: int

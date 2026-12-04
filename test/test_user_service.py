@@ -8,7 +8,7 @@ from app.models.domiciliario import Domiciliario
 from app.models.panaderos import Panadero
 from app.models.roles import Rol
 from app.models.usuario import Usuario
-from app.schemas.user import UserRole, UserUpdate, UsuarioCrear
+from app.schemas.user import UserRole, UserResponse, UserUpdate, UsuarioCrear
 from app.services.user_service import (
     UserNotFoundError,
     UserService,
@@ -95,6 +95,30 @@ def test_user_service_updates_model_fields_and_customer_address():
         cliente = db.get(Cliente, updated.cliente_idCliente)
         assert cliente is not None
         assert cliente.direccion == "Carrera 2"
+
+
+def test_user_service_updates_and_clears_profile_photo_url():
+    engine = create_database()
+
+    with Session(engine) as db:
+        add_roles(db)
+        user = UserService.create_user(db, customer_data())
+        image_url = "https://res.cloudinary.com/demo/image/upload/profile.jpg"
+
+        updated = UserService.update_user(
+            db,
+            user.idUsuario,
+            UserUpdate(fotoPerfilUrl=image_url),
+        )
+        assert updated.fotoPerfilUrl == image_url
+        assert UserResponse.model_validate(updated).fotoPerfilUrl == image_url
+
+        updated = UserService.update_user(
+            db,
+            user.idUsuario,
+            UserUpdate(fotoPerfilUrl=None),
+        )
+        assert updated.fotoPerfilUrl is None
 
 
 def test_user_service_changes_role_and_reuses_customer_profile():

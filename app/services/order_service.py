@@ -454,20 +454,14 @@ class OrderService:
                 if order.recibo is not None
                 else None
             ),
-            "paradas_ruta": [
+            "ruta_entrega": (
                 {
-                    "idRutasParada": stop.idRutasParada,
-                    "idRutasEntrega": stop.rutasEntrega_idRutasEntrega,
-                    "ordenEntrega": stop.ordenEntrega,
-                    "estadoParada": stop.estadoParada,
-                    "urlRutaGoogle": (
-                        stop.ruta_entrega.urlRutaGoogle
-                        if stop.ruta_entrega is not None
-                        else None
-                    ),
+                    "idRutasEntrega": order.ruta_entrega.idRutasEntrega,
+                    "urlRutaGoogle": order.ruta_entrega.urlRutaGoogle,
                 }
-                for stop in order.paradas_ruta
-            ],
+                if order.ruta_entrega is not None
+                else None
+            ),
             "total": OrderService._total(order),
         }
 

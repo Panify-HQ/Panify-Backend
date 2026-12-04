@@ -121,6 +121,54 @@ def test_user_service_updates_and_clears_profile_photo_url():
         assert updated.fotoPerfilUrl is None
 
 
+def test_user_service_deletes_previous_cloudinary_photo_when_photo_changes(
+    monkeypatch,
+):
+    engine = create_database()
+    deleted_photos = []
+    monkeypatch.setattr(
+        "app.services.user_service.delete_profile_photo_asset",
+        lambda photo_url, user_id: deleted_photos.append((photo_url, user_id)),
+    )
+
+    with Session(engine) as db:
+        add_roles(db)
+        user = UserService.create_user(db, customer_data())
+        old_url = (
+            f"https://res.cloudinary.com/demo/image/upload/"
+            f"panify/perfiles/{user.idUsuario}/old.jpg"
+        )
+        new_url = (
+            f"https://res.cloudinary.com/demo/image/upload/"
+            f"panify/perfiles/{user.idUsuario}/new.jpg"
+        )
+        user.fotoPerfilUrl = old_url
+        db.commit()
+
+        updated = UserService.update_user(
+            db,
+            user.idUsuario,
+            UserUpdate(fotoPerfilUrl=new_url),
+        )
+
+        assert updated.fotoPerfilUrl == new_url
+        assert deleted_photos == [(old_url, user.idUsuario)]
+
+        updated = UserService.update_user(
+            db,
+            user.idUsuario,
+            UserUpdate(fotoPerfilUrl=None),
+        )
+
+        assert updated.fotoPerfilUrl is None
+        assert deleted_photos == [
+            (old_url, user.idUsuario),
+            (new_url, user.idUsuario),
+        ]
+
+    engine.dispose()
+
+
 def test_user_service_changes_role_and_reuses_customer_profile():
     engine = create_database()
 

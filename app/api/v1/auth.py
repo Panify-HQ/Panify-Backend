@@ -20,6 +20,7 @@ from app.models.revoked_token import RevokedToken
 from app.models.usuario import Usuario
 from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.user import UserResponse, UserUpdate
+from app.services.cloudinary_service import ProfilePhotoCleanupError
 from app.services.user_service import (
     UserAlreadyExistsError,
     UserNotFoundError,
@@ -149,6 +150,11 @@ def update_my_profile(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
+        ) from error
+    except ProfilePhotoCleanupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"message": str(error), "profileUpdated": True},
         ) from error
 
 

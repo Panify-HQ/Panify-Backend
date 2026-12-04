@@ -3,6 +3,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
+from app.services.cloudinary_service import (
+    CloudinaryError,
+    ProfilePhotoCleanupError,
+    delete_profile_photo_asset,
+)
 from app.models.cliente import Cliente
 from app.models.domiciliario import Domiciliario
 from app.models.panaderos import Panadero
@@ -143,6 +148,7 @@ class UserService:
         data: UserUpdate,
     ) -> Usuario:
         user = UserService.get_user(db, user_id)
+        foto_previa = user.fotoPerfilUrl
 
         changes = data.model_dump(exclude_unset=True)
         actualiza_direccion = "direccion" in changes
@@ -205,9 +211,9 @@ class UserService:
                     value = value.strip()
                 setattr(user, field, value)
 
+            foto_actualizada = user.fotoPerfilUrl != foto_previa
             db.commit()
             db.refresh(user)
-            return user
         except IntegrityError as exc:
             db.rollback()
             raise UserAlreadyExistsError(
@@ -217,6 +223,16 @@ class UserService:
         except Exception:
             db.rollback()
             raise
+
+        if foto_actualizada and foto_previa is not None:
+            try:
+                delete_profile_photo_asset(foto_previa, user.idUsuario)
+            except CloudinaryError as exc:
+                raise ProfilePhotoCleanupError(
+                    "El perfil se actualizó, pero no se pudo eliminar la foto anterior de Cloudinary."
+                ) from exc
+
+        return user
 
     @staticmethod
     def _actualizar_direccion_cliente(

@@ -14,6 +14,7 @@ from app.schemas.user import (
     UsuarioEstadoActualizar,
     UsuarioRespuesta,
 )
+from app.services.cloudinary_service import ProfilePhotoCleanupError
 from app.services.user_service import (
     UserAlreadyExistsError,
     UserNotFoundError,
@@ -305,6 +306,11 @@ def update_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error),
         )
+    except ProfilePhotoCleanupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"message": str(error), "profileUpdated": True},
+        ) from error
 
 
 @router.patch(

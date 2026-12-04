@@ -158,16 +158,9 @@ Equipo Panify.
     return "enviado"
 
 
-def restablecer_contrasena(
-    db: Session,
-    correo: str,
-    codigo: str,
-    nueva_contrasena: str
-) -> None:
-    """
-    Valida el código y cambia la contraseña del usuario.
-    """
-
+def _validar_codigo_restablecimiento(
+    db: Session, correo: str, codigo: str
+) -> tuple[Usuario, CodigoRestablecimiento]:
     correo = str(correo).strip().lower()
 
     usuario = db.scalar(
@@ -240,6 +233,27 @@ def restablecer_contrasena(
         raise ValueError(
             "El código es incorrecto o ha vencido."
         )
+
+    return usuario, registro
+
+
+def verificar_codigo_restablecimiento(
+    db: Session,
+    correo: str,
+    codigo: str,
+) -> None:
+    """Valida un código sin consumirlo para permitir el paso de cambio de clave."""
+    _validar_codigo_restablecimiento(db, correo, codigo)
+
+
+def restablecer_contrasena(
+    db: Session,
+    correo: str,
+    codigo: str,
+    nueva_contrasena: str
+) -> None:
+    """Valida el código y cambia la contraseña del usuario."""
+    usuario, registro = _validar_codigo_restablecimiento(db, correo, codigo)
 
     # Actualizar contraseña
     usuario.contrasena = hash_password(nueva_contrasena)

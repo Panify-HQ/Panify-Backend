@@ -7,6 +7,7 @@ from app.infrastructure.database.session import get_db
 
 from app.services.password_reset_service import (
     solicitar_codigo,
+    verificar_codigo_restablecimiento,
     restablecer_contrasena
 )
 
@@ -26,6 +27,26 @@ class SolicitarCodigoRequest(BaseModel):
 
 
 # Verificación y cambio de contraseña
+class VerificarCodigoRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "correo": "ana.cliente@example.com",
+                    "codigo": "654321",
+                }
+            ]
+        }
+    )
+
+    correo: EmailStr
+    codigo: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^\d{6}$"
+    )
+
+
 class RestablecerContrasenaRequest(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -55,6 +76,7 @@ class RestablecerContrasenaRequest(BaseModel):
 
 class MensajeRespuesta(BaseModel):
     mensaje: str
+
 
 @router.post(
     "/forgot-password",
@@ -99,6 +121,37 @@ def forgot_password(
     return {
         "mensaje": "Código de recuperación enviado correctamente."
     }
+
+
+@router.post(
+    "/verify-reset-code",
+    response_model=MensajeRespuesta,
+    summary="RF-001.5 - Verificar código de recuperación",
+    operation_id="rf_001_5_verificar_codigo_recuperacion",
+)
+def verify_reset_code(
+    datos: VerificarCodigoRequest = Body(
+        openapi_examples=build_openapi_examples(
+            VerificarCodigoRequest,
+            {"verificar_codigo": "Verificar código de recuperación"},
+        )
+    ),
+    db: Session = Depends(get_db),
+):
+    try:
+        verificar_codigo_restablecimiento(
+            db=db,
+            correo=str(datos.correo),
+            codigo=datos.codigo,
+        )
+        return {"mensaje": "El código de verificación es válido."}
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        ) from error
+
+
 @router.post(
     "/reset-password",
     response_model=MensajeRespuesta,

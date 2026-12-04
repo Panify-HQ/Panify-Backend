@@ -1,3 +1,4 @@
+
 import smtplib
 import ssl
 
@@ -14,10 +15,11 @@ def enviar_correo(
     mensaje_html: str | None = None
 ) -> None:
     """
-    Envía un correo utilizando Gmail SMTP.
+    Envía correos electrónicos mediante Gmail SMTP.
+    Permite enviar contenido de texto plano y HTML.
     """
 
-    # Obtener credenciales
+    # Obtener credenciales SMTP
     correo_emisor = settings.SMTP_USER
     contrasena = (settings.SMTP_PASSWORD or "").replace(" ", "")
 
@@ -26,7 +28,7 @@ def enviar_correo(
             "Falta configurar SMTP_USER o SMTP_PASSWORD en el .env"
         )
 
-    # Construir mensaje
+    # Crear mensaje
     correo = EmailMessage()
 
     correo["Subject"] = asunto
@@ -35,10 +37,10 @@ def enviar_correo(
     )
     correo["To"] = destinatario
 
-    # Contenido de texto
+    # Agregar contenido de texto plano
     correo.set_content(mensaje_texto)
 
-    # Contenido HTML opcional
+    # Agregar versión HTML
     if mensaje_html:
         correo.add_alternative(
             mensaje_html,
@@ -46,9 +48,10 @@ def enviar_correo(
         )
 
     try:
+        # Configurar seguridad SSL
         contexto = ssl.create_default_context()
 
-        # Conexión con Gmail
+        # Conectar con Gmail SMTP
         with smtplib.SMTP(
             settings.SMTP_HOST,
             settings.SMTP_PORT,
@@ -61,11 +64,13 @@ def enviar_correo(
 
             servidor.ehlo()
 
+            # Autenticación
             servidor.login(
                 correo_emisor,
                 contrasena
             )
 
+            # Enviar correo
             servidor.send_message(correo)
 
     except SMTPAuthenticationError as error:

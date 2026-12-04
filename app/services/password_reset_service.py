@@ -1,7 +1,9 @@
+
 import hashlib
 import hmac
 import logging
 import secrets
+from html import escape
 
 from datetime import datetime, timedelta, timezone
 
@@ -26,8 +28,7 @@ ESPERA_ENTRE_SOLICITUDES_SEGUNDOS = 60
 
 def obtener_fecha_actual():
     """
-    Devuelve la fecha UTC sin zona horaria,
-    compatible con las columnas DateTime de MySQL.
+    Devuelve la fecha UTC sin zona horaria.
     """
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -36,7 +37,6 @@ def generar_hash_codigo(usuario_id: int, codigo: str) -> str:
     """
     Protege el código utilizando HMAC-SHA256.
     """
-
     secreto = settings.JWT_SECRET_KEY.encode("utf-8")
 
     contenido = f"panify-reset:{usuario_id}:{codigo}".encode("utf-8")
@@ -55,20 +55,17 @@ def solicitar_codigo(db: Session, correo: str) -> str:
 
     correo = str(correo).strip().lower()
 
-    # Buscar usuario por correo
     usuario = db.scalar(
         select(Usuario).where(
             func.lower(Usuario.correo) == correo
         )
     )
 
-    # Comprobar si el correo está registrado
     if usuario is None:
         return "no_registrado"
 
     ahora = obtener_fecha_actual()
 
-    # Obtener la última solicitud
     ultimo_codigo = db.scalar(
         select(CodigoRestablecimiento)
         .where(
@@ -78,7 +75,6 @@ def solicitar_codigo(db: Session, correo: str) -> str:
         .limit(1)
     )
 
-    # Evitar solicitudes repetidas
     if (
         ultimo_codigo is not None
         and ultimo_codigo.creado_en >
@@ -96,10 +92,9 @@ def solicitar_codigo(db: Session, correo: str) -> str:
         .values(usado=True)
     )
 
-    # Generar seis dígitos aleatorios
+    # Generar código de seis dígitos
     codigo = f"{secrets.randbelow(1_000_000):06d}"
 
-    # Crear registro
     registro = CodigoRestablecimiento(
         usuario_idUsuario=usuario.idUsuario,
         codigo_hash=generar_hash_codigo(
@@ -118,7 +113,11 @@ def solicitar_codigo(db: Session, correo: str) -> str:
     db.commit()
     db.refresh(registro)
 
-    # Preparar correo de texto plano
+    # Preparar información segura para HTML
+    nombre = escape(str(usuario.nombre))
+    codigo_html = escape(codigo)
+
+    # Versión de texto plano
     mensaje_texto = f"""
 Hola {usuario.nombre}.
 
@@ -137,12 +136,244 @@ Si no solicitaste este cambio, puedes ignorar este mensaje.
 Equipo Panify.
 """
 
-    # Enviar correo mediante Gmail SMTP
+    # Plantilla HTML de Panify
+    mensaje_html = f"""
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restablecimiento de contraseña - Panify</title>
+</head>
+
+<body style="
+    margin: 0;
+    padding: 0;
+    background-color: #f3f0eb;
+    font-family: Arial, Helvetica, sans-serif;
+">
+
+<table width="100%" cellpadding="0" cellspacing="0"
+       border="0" style="background-color: #f3f0eb; padding: 35px 10px;">
+
+    <tr>
+        <td align="center">
+
+            <table width="100%" cellpadding="0" cellspacing="0"
+                   border="0" style="
+                       max-width: 550px;
+                       background-color: #ffffff;
+                       border-radius: 12px;
+                       overflow: hidden;
+                   ">
+
+                <!-- ENCABEZADO -->
+                <tr>
+                    <td align="center" style="
+                        background-color: #2b1e13;
+                        padding: 30px 20px;
+                    ">
+
+                        <h1 style="
+                            color: #ffffff;
+                            font-size: 30px;
+                            letter-spacing: 3px;
+                            margin: 0;
+                        ">
+                            PANIFY
+                        </h1>
+
+                        <p style="
+                            color: #d4af37;
+                            font-size: 11px;
+                            letter-spacing: 2px;
+                            margin: 8px 0 0;
+                        ">
+                            DISTRIBUCIONES ORO PAN
+                        </p>
+
+                    </td>
+                </tr>
+
+                <!-- CONTENIDO -->
+                <tr>
+                    <td style="padding: 35px 30px;">
+
+                        <h2 style="
+                            color: #2b1e13;
+                            font-size: 23px;
+                            margin: 0 0 20px;
+                        ">
+                            Restablecimiento de contraseña
+                        </h2>
+
+                        <p style="
+                            color: #444444;
+                            font-size: 15px;
+                            line-height: 1.7;
+                        ">
+                            Hola <strong>{nombre}</strong>,
+                        </p>
+
+                        <p style="
+                            color: #555555;
+                            font-size: 14px;
+                            line-height: 1.7;
+                        ">
+                            Recibimos una solicitud para restablecer
+                            la contraseña de tu cuenta Panify.
+                        </p>
+
+                        <p style="
+                            color: #8b5a2b;
+                            font-size: 12px;
+                            font-weight: bold;
+                            text-align: center;
+                            letter-spacing: 1px;
+                            margin-top: 30px;
+                        ">
+                            TU CÓDIGO DE VERIFICACIÓN
+                        </p>
+
+                        <!-- CÓDIGO -->
+                        <table width="100%" cellpadding="0" cellspacing="0"
+                               border="0">
+
+                            <tr>
+                                <td align="center" style="
+                                    background-color: #f8f3eb;
+                                    border: 1px solid #d4af37;
+                                    border-radius: 10px;
+                                    padding: 22px;
+                                ">
+
+                                    <h1 style="
+                                        color: #8b5a2b;
+                                        font-size: 36px;
+                                        letter-spacing: 10px;
+                                        margin: 0;
+                                    ">
+                                        {codigo_html}
+                                    </h1>
+
+                                    <p style="
+                                        color: #777777;
+                                        font-size: 12px;
+                                        margin: 12px 0 0;
+                                    ">
+                                        Código de seguridad de 6 dígitos
+                                    </p>
+
+                                </td>
+                            </tr>
+
+                        </table>
+
+                        <!-- INFORMACIÓN -->
+                        <p style="
+                            color: #555555;
+                            font-size: 14px;
+                            line-height: 1.8;
+                            margin-top: 25px;
+                        ">
+                            <strong style="color: #8b5a2b;">
+                                Vigencia:
+                            </strong>
+                            Este código vence en 5 minutos.
+                        </p>
+
+                        <p style="
+                            color: #555555;
+                            font-size: 14px;
+                            line-height: 1.8;
+                        ">
+                            Dispones de <strong>3 intentos</strong>
+                            para introducirlo correctamente.
+                        </p>
+
+                        <hr style="
+                            border: none;
+                            border-top: 1px solid #eeeeee;
+                            margin: 25px 0;
+                        ">
+
+                        <p style="
+                            color: #777777;
+                            font-size: 13px;
+                            line-height: 1.7;
+                        ">
+                            Si no solicitaste este cambio,
+                            puedes ignorar este mensaje.
+                            Tu contraseña actual seguirá siendo la misma.
+                        </p>
+
+                        <p style="
+                            color: #8b5a2b;
+                            font-size: 14px;
+                            font-weight: bold;
+                            margin-top: 25px;
+                        ">
+                            Equipo Panify
+                        </p>
+
+                    </td>
+                </tr>
+
+                <!-- PIE DE PÁGINA -->
+                <tr>
+                    <td align="center" style="
+                        background-color: #f5f1eb;
+                        padding: 22px;
+                    ">
+
+                        <p style="
+                            color: #8b5a2b;
+                            font-size: 13px;
+                            font-weight: bold;
+                            margin: 0 0 8px;
+                        ">
+                            PANIFY - DISTRIBUCIONES ORO PAN
+                        </p>
+
+                        <p style="
+                            color: #888888;
+                            font-size: 11px;
+                            margin: 0;
+                            line-height: 1.6;
+                        ">
+                            Mensaje automático de seguridad.<br>
+                            Por favor, no respondas a este correo.
+                        </p>
+
+                        <p style="
+                            color: #aaaaaa;
+                            font-size: 10px;
+                            margin-top: 15px;
+                        ">
+                            © 2026 Panify. Todos los derechos reservados.
+                        </p>
+
+                    </td>
+                </tr>
+
+            </table>
+
+        </td>
+    </tr>
+
+</table>
+
+</body>
+</html>
+"""
+
+    # Enviar correo
     try:
         enviar_correo(
             destinatario=usuario.correo,
-            asunto="Código para restablecer tu contraseña - Panify",
-            mensaje_texto=mensaje_texto
+            asunto="Restablece tu contraseña | Panify",
+            mensaje_texto=mensaje_texto,
+            mensaje_html=mensaje_html
         )
 
     except Exception:
@@ -174,7 +405,6 @@ def _validar_codigo_restablecimiento(
             "El código es incorrecto o ha vencido."
         )
 
-    # Obtener el código pendiente más reciente
     registro = db.scalar(
         select(CodigoRestablecimiento)
         .where(
@@ -193,7 +423,6 @@ def _validar_codigo_restablecimiento(
 
     ahora = obtener_fecha_actual()
 
-    # Comprobar vencimiento
     if ahora >= registro.vence_en:
         registro.usado = True
         db.commit()
@@ -202,7 +431,6 @@ def _validar_codigo_restablecimiento(
             "El código ha vencido. Solicita uno nuevo."
         )
 
-    # Comprobar límite de intentos
     if registro.intentos >= MAX_INTENTOS:
         registro.usado = True
         db.commit()
@@ -211,13 +439,11 @@ def _validar_codigo_restablecimiento(
             "Has superado el límite de intentos."
         )
 
-    # Calcular hash recibido
     hash_recibido = generar_hash_codigo(
         usuario.idUsuario,
         codigo
     )
 
-    # Comparar códigos
     if not hmac.compare_digest(
         hash_recibido,
         registro.codigo_hash
@@ -258,10 +484,8 @@ def restablecer_contrasena(
     # Actualizar contraseña
     usuario.contrasena = hash_password(nueva_contrasena)
 
-    # Marcar código como utilizado
     registro.usado = True
 
-    # Invalidar otros códigos pendientes
     db.execute(
         update(CodigoRestablecimiento)
         .where(

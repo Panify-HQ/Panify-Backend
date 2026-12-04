@@ -78,7 +78,7 @@ class UsuarioCrear(BaseModel):
     nombre: str = Field(min_length=2, max_length=45)
     apellido: str = Field(min_length=2, max_length=45)
     correo: EmailStr
-    contrasena: str = Field(min_length=8, max_length=128)
+    contrasena: str = Field(min_length=8, max_length=30)
     telefono: str = Field(
         min_length=10,
         max_length=10,

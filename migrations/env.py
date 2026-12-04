@@ -21,6 +21,7 @@ from app.models import (
     RutaEntrega,
     Usuario,
     CodigoRestablecimiento,
+    Notificacion,
 )
 
 config = context.config

@@ -70,13 +70,13 @@ def puede_actualizar_usuario(
             rol_destino != UserRole.ADMINISTRADOR.value
             or target_user.idUsuario == current_user.idUsuario
         )
-        puede_asignar_rol = (
-            new_role not in (UserRole.ADMINISTRADOR, UserRole.SUPERADMIN)
-            or (
-                new_role == UserRole.ADMINISTRADOR
-                and rol_destino == UserRole.ADMINISTRADOR.value
-                and target_user.idUsuario == current_user.idUsuario
-            )
+        puede_asignar_rol = new_role not in (
+            UserRole.ADMINISTRADOR,
+            UserRole.SUPERADMIN,
+        ) or (
+            new_role == UserRole.ADMINISTRADOR
+            and rol_destino == UserRole.ADMINISTRADOR.value
+            and target_user.idUsuario == current_user.idUsuario
         )
         return puede_editar_destino and puede_asignar_rol
     return False
@@ -105,6 +105,7 @@ def puede_cambiar_estado_usuario(
     response_model=UsuarioRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="RF-001.1 / RF-002.2 - Registrar usuario",
+    description="Registra una cuenta de cliente, empleado o administrador según los permisos del usuario que realiza la solicitud.",
     operation_id="rf_001_1_rf_002_2_registrar_usuario",
 )
 def registrar_usuario(
@@ -112,10 +113,10 @@ def registrar_usuario(
         openapi_examples=build_openapi_examples(
             UsuarioCrear,
             {
-                "cliente": "Registro de cliente",
-                "panadero": "Registro de panadero",
-                "domiciliario": "Registro de domiciliario",
-                "administrador": "Registro de administrador",
+                "cliente": "Registrar una cuenta de cliente",
+                "panadero": "Registrar una cuenta de panadero",
+                "domiciliario": "Registrar una cuenta de domiciliario",
+                "administrador": "Registrar una cuenta de administrador",
             },
         )
     ),
@@ -181,6 +182,7 @@ def registrar_usuario(
     response_model=list[UserResponse],
     dependencies=[Depends(require_user_list_access)],
     summary="RF-002.1 - Consultar y listar usuarios",
+    description="Devuelve usuarios filtrados por rol o estado, con paginación por desplazamiento.",
     operation_id="rf_002_1_listar_usuarios",
 )
 def list_users(
@@ -205,9 +207,9 @@ def list_users(
         default=0,
         ge=0,
         openapi_examples={
-            "desde_inicio": {"summary": "Empezar desde el inicio", "value": 0},
-            "siguiente_bloque": {
-                "summary": "Saltar los primeros 20 usuarios",
+            "inicio": {"summary": "Iniciar desde el primer usuario", "value": 0},
+            "siguiente_pagina": {
+                "summary": "Omitir los primeros 20 usuarios",
                 "value": 20,
             },
         },
@@ -237,14 +239,13 @@ def list_users(
     response_model=UserResponse,
     dependencies=[Depends(require_super_admin)],
     summary="RF-002.1 - Consultar usuario por ID",
+    description="Devuelve los datos de una cuenta de usuario. Disponible únicamente para superadministradores.",
     operation_id="rf_002_1_consultar_usuario",
 )
 def get_user(
     user_id: int = Path(
         gt=0,
-        openapi_examples={
-            "usuario_1": {"summary": "Consultar usuario 1", "value": 1}
-        },
+        openapi_examples={"usuario_1": {"summary": "Consultar usuario 1", "value": 1}},
     ),
     db: Session = Depends(get_db),
 ):
@@ -261,22 +262,21 @@ def get_user(
     "/{user_id}",
     response_model=UserResponse,
     summary="RF-002.3 - Actualizar información de usuario",
+    description="Actualiza los datos del perfil, el rol o la foto de perfil, según los permisos del usuario que realiza la solicitud.",
     operation_id="rf_002_3_actualizar_usuario",
 )
 def update_user(
     user_id: int = Path(
         gt=0,
-        openapi_examples={
-            "usuario_1": {"summary": "Actualizar usuario 1", "value": 1}
-        },
+        openapi_examples={"usuario_1": {"summary": "Actualizar usuario 1", "value": 1}},
     ),
     data: UserUpdate = Body(
         openapi_examples=build_openapi_examples(
             UserUpdate,
             {
-                "actualizar_nombre": "Actualizar nombre",
-                "actualizar_contacto": "Actualizar correo y teléfono",
-                "actualizar_direccion": "Actualizar dirección",
+                "actualizar_nombre": "Actualizar el nombre del usuario",
+                "actualizar_contacto": "Actualizar el correo y el teléfono",
+                "actualizar_direccion": "Actualizar la dirección del usuario",
             },
         )
     ),
@@ -317,13 +317,14 @@ def update_user(
     "/{user_id}/status",
     response_model=UserResponse,
     summary="RF-002.3 - Actualizar estado de usuario",
+    description="Activa o desactiva una cuenta de usuario, según los permisos correspondientes.",
     operation_id="rf_002_3_actualizar_estado_usuario",
 )
 def change_user_status(
     user_id: int = Path(
         gt=0,
         openapi_examples={
-            "usuario_1": {"summary": "Cambiar estado del usuario 1", "value": 1}
+            "usuario_1": {"summary": "Cambiar el estado del usuario 1", "value": 1}
         },
     ),
     data: UsuarioEstadoActualizar = Body(
@@ -331,7 +332,7 @@ def change_user_status(
             UsuarioEstadoActualizar,
             {
                 "activar_usuario": "Activar usuario",
-                "inactivar_usuario": "Inactivar usuario",
+                "desactivar_usuario": "Desactivar usuario",
             },
         )
     ),

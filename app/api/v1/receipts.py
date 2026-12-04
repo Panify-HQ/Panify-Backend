@@ -46,6 +46,7 @@ def _http_error(error: Exception) -> HTTPException:
     "/",
     response_model=ReceiptListResponse,
     summary="RF-005.2 - Consultar recibos",
+    description="Devuelve los recibos visibles para el usuario autenticado, con búsqueda de texto y paginación opcionales.",
     operation_id="rf_005_2_consultar_recibos",
 )
 def list_receipts(
@@ -53,7 +54,7 @@ def list_receipts(
         default=None,
         max_length=100,
         openapi_examples={
-            "cliente": {"summary": "Buscar por nombre", "value": "Ana"},
+            "cliente": {"summary": "Buscar por nombre del cliente", "value": "Ana"},
             "producto": {"summary": "Buscar por producto", "value": "campesino"},
         },
     ),
@@ -92,6 +93,7 @@ def list_receipts(
     "/{receipt_id}",
     response_model=ReceiptDetail,
     summary="RF-005.3 - Consultar detalle del recibo",
+    description="Devuelve los detalles del recibo, cliente, pedido y productos cuando el usuario tiene autorización para acceder.",
     operation_id="rf_005_3_detalle_recibo",
 )
 def get_receipt(
@@ -113,13 +115,23 @@ def get_receipt(
 @router.get(
     "/{receipt_id}/pdf",
     summary="RF-005.4 - Descargar recibo en PDF",
+    description="Genera y descarga una copia del recibo en formato PDF.",
+    response_description="Archivo PDF generado para el recibo.",
+    responses={
+        200: {
+            "description": "Archivo PDF del recibo.",
+            "content": {
+                "application/pdf": {"schema": {"type": "string", "format": "binary"}}
+            },
+        }
+    },
     operation_id="rf_005_4_descargar_recibo_pdf",
 )
 def download_receipt_pdf(
     receipt_id: int = Path(
         gt=0,
         openapi_examples={
-            "recibo_101": {"summary": "Descargar PDF del recibo 101", "value": 101}
+            "recibo_101": {"summary": "Descargar recibo 101 en PDF", "value": 101}
         },
     ),
     db: Session = Depends(get_db),

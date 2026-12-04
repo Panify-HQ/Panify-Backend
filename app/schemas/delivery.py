@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.order import OrderState
 
@@ -74,6 +74,18 @@ class DeliveryHistoryResponse(BaseModel):
 
 
 class DeliveryStatusUpdate(BaseModel):
+    model_config = ConfigDict(
+        title="ActualizarEstadoEntrega",
+        json_schema_extra={
+            "examples": [
+                {"estadoPedido": "En preparación"},
+                {"estadoPedido": "Listo"},
+                {"estadoPedido": "En camino"},
+                {"estadoPedido": "Entregado"},
+            ]
+        },
+    )
+
     estadoPedido: OrderState
 
 
@@ -83,6 +95,16 @@ class DeliveryStatusResponse(BaseModel):
 
 
 class DeliveryAssignRequest(BaseModel):
+    model_config = ConfigDict(
+        title="SolicitudAsignarDomiciliario",
+        json_schema_extra={
+            "examples": [
+                {"domiciliario_idDomiciliario": 3},
+                {"domiciliario_idDomiciliario": 7},
+            ]
+        },
+    )
+
     domiciliario_idDomiciliario: int = Field(gt=0)
 
 

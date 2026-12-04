@@ -21,6 +21,8 @@ from app.schemas.inventory import (
     ProductoActualizar,
     ProductoCrear,
     ProductoOut,
+    ProductAvailabilityResponse,
+    StockDeductionResponse,
     a_producto_out,
 )
 from app.services import inventory as svc
@@ -44,7 +46,7 @@ class RutaInventario(APIRoute):
 
 router = APIRouter(
     prefix="/inventory",
-    tags=["inventory"],
+    tags=["Inventory"],
     route_class=RutaInventario,
 )
 
@@ -90,6 +92,7 @@ def es_gestor(usuario: Usuario | None) -> bool:
     status_code=201,
     response_model=ProductoOut,
     summary="RF-003.1 - Registrar producto",
+    description="Registra un producto con su inventario inicial. Requiere el rol de administrador, panadero o superadministrador.",
     operation_id="rf_003_1_registrar_producto",
 )
 def crear_producto(
@@ -122,6 +125,7 @@ def crear_producto(
     "/products/{product_id}",
     response_model=ProductoOut,
     summary="RF-003.2 - Actualizar producto",
+    description="Actualiza los datos del producto, precio, inventario, inventario mínimo o URL de la imagen.",
     operation_id="rf_003_2_actualizar_producto",
 )
 def actualizar_producto(
@@ -132,7 +136,16 @@ def actualizar_producto(
             "producto_1": {"summary": "Actualizar producto 1", "value": 1}
         },
     ),
-    datos: ProductoActualizar = Body(),
+    datos: ProductoActualizar = Body(
+        openapi_examples=build_openapi_examples(
+            ProductoActualizar,
+            {
+                "actualizar_stock": "Actualizar los niveles de inventario",
+                "actualizar_precio": "Actualizar el precio y la categoría",
+                "actualizar_imagen": "Actualizar o eliminar la imagen del producto",
+            },
+        )
+    ),
     db: Session = Depends(get_db),
     _=Depends(require_roles(*ROLES_GESTION)),
 ):
@@ -157,6 +170,7 @@ def actualizar_producto(
     "/products",
     response_model=list[ProductoOut],
     summary="RF-003.4 - Consultar productos",
+    description="Devuelve los productos activos en solicitudes públicas y todos los productos al personal autorizado. Permite filtrar por categoría y texto.",
     operation_id="rf_003_4_listar_productos",
 )
 def listar_productos(
@@ -164,9 +178,9 @@ def listar_productos(
         default=None,
         max_length=250,
         openapi_examples={
-            "panaderia": {"summary": "Filtrar por Panadería", "value": "Panadería"},
+            "panaderia": {"summary": "Filtrar por panadería", "value": "Panadería"},
             "pasteleria": {
-                "summary": "Filtrar por Pastelería",
+                "summary": "Filtrar por pastelería",
                 "value": "Pastelería",
             },
         },
@@ -195,6 +209,7 @@ def listar_productos(
     "/productos/{product_id}",
     response_model=ProductoOut,
     summary="RF-003.4 - Consultar producto por ID",
+    description="Devuelve un producto por su identificador. Los productos inactivos solo son visibles para el personal autorizado.",
     operation_id="rf_003_4_consultar_producto",
 )
 def obtener_producto(
@@ -218,7 +233,9 @@ def obtener_producto(
 
 @router.get(
     "/products/{product_id}/availability",
+    response_model=ProductAvailabilityResponse,
     summary="RF-003.5 - Validar disponibilidad de producto",
+    description="Verifica si la cantidad solicitada está disponible en el inventario.",
     operation_id="rf_003_5_validar_disponibilidad",
 )
 def validar_disponibilidad(
@@ -226,15 +243,15 @@ def validar_disponibilidad(
         alias="product_id",
         gt=0,
         openapi_examples={
-            "producto_1": {"summary": "Validar producto 1", "value": 1}
+            "producto_1": {"summary": "Verificar producto 1", "value": 1}
         },
     ),
     cantidad: int = Query(
         gt=0,
         openapi_examples={
-            "una_unidad": {"summary": "Comprobar una unidad", "value": 1},
-            "varias_unidades": {
-                "summary": "Comprobar cinco unidades",
+            "una_unidad": {"summary": "Verificar una unidad", "value": 1},
+            "cinco_unidades": {
+                "summary": "Verificar cinco unidades",
                 "value": 5,
             },
         },
@@ -247,7 +264,9 @@ def validar_disponibilidad(
 
 @router.post(
     "/movements/stock-deduction",
+    response_model=StockDeductionResponse,
     summary="RF-003.6 - Control automático de stock",
+    description="Descuenta del inventario las cantidades solicitadas para el pedido especificado.",
     operation_id="rf_003_6_control_automatico_stock",
 )
 def descontar_stock(
@@ -255,8 +274,8 @@ def descontar_stock(
         openapi_examples=build_openapi_examples(
             DescuentoIn,
             {
-                "un_producto": "Descontar un producto",
-                "varios_productos": "Descontar varios productos",
+                "un_producto": "Descontar inventario de un producto",
+                "varios_productos": "Descontar inventario de varios productos",
             },
         )
     ),
@@ -272,6 +291,7 @@ def descontar_stock(
     "/alerts",
     response_model=list[ProductoOut],
     summary="RF-003.7 - Consultar alertas de stock bajo",
+    description="Devuelve los productos cuyo inventario está en el umbral indicado o por debajo de este.",
     operation_id="rf_003_7_alertas_stock_bajo",
 )
 def alertas_stock(
@@ -279,8 +299,8 @@ def alertas_stock(
         default=None,
         ge=0,
         openapi_examples={
-            "umbral_cinco": {"summary": "Stock igual o menor a 5", "value": 5},
-            "umbral_diez": {"summary": "Stock igual o menor a 10", "value": 10},
+            "umbral_cinco": {"summary": "Inventario igual o menor a 5", "value": 5},
+            "umbral_diez": {"summary": "Inventario igual o menor a 10", "value": 10},
         },
     ),
     db: Session = Depends(get_db),
@@ -293,6 +313,7 @@ def alertas_stock(
     "/products/{product_id}/deactivate",
     status_code=204,
     summary="RF-003.3 - Inactivar producto",
+    description="Marca un producto como inactivo. Si la operación es exitosa, no devuelve contenido.",
     operation_id="rf_003_3_inactivar_producto",
 )
 def inactivar_producto(

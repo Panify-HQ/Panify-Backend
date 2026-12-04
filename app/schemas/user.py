@@ -13,20 +13,27 @@ class UserRole(str, Enum):
 
 
 class ClientePerfilCrear(BaseModel):
+    model_config = ConfigDict(title="CrearPerfilCliente")
+
     tipoCliente: Literal["Nuevo", "Frecuente", "Ocasional"] = "Nuevo"
     direccion: str = Field(min_length=1, max_length=150)
 
 
 class PanaderoPerfilCrear(BaseModel):
+    model_config = ConfigDict(title="CrearPerfilPanadero")
+
     estadoActividad: Literal["En Turno", "Descanso", "Inactivo"] = "Inactivo"
 
 
 class DomiciliarioPerfilCrear(BaseModel):
+    model_config = ConfigDict(title="CrearPerfilDomiciliario")
+
     estadoDisponibilidad: Literal["Libre", "Ocupado", "Inactivo"] = "Libre"
 
 
 class UsuarioCrear(BaseModel):
     model_config = ConfigDict(
+        title="CrearUsuario",
         json_schema_extra={
             "examples": [
                 {
@@ -65,7 +72,7 @@ class UsuarioCrear(BaseModel):
                     "rol": "Administrador",
                 },
             ]
-        }
+        },
     )
 
     nombre: str = Field(min_length=2, max_length=45)
@@ -123,9 +130,9 @@ class UsuarioCrear(BaseModel):
         return self
 
 
-
 class UsuarioActualizar(BaseModel):
     model_config = ConfigDict(
+        title="ActualizarUsuario",
         json_schema_extra={
             "examples": [
                 {
@@ -139,7 +146,7 @@ class UsuarioActualizar(BaseModel):
                     "direccion": "Carrera 10 #20-30",
                 },
             ]
-        }
+        },
     )
 
     nombre: str | None = Field(default=None, min_length=2, max_length=45)
@@ -152,16 +159,15 @@ class UsuarioActualizar(BaseModel):
         max_length=10,
         pattern=r"^3\d{9}$",
     )
-    direccion: str | None = Field(
-        default=None, min_length=1, max_length=150
-    )
+    direccion: str | None = Field(default=None, min_length=1, max_length=150)
     fotoPerfilUrl: str | None = Field(default=None, min_length=1, max_length=2048)
     rol: UserRole | None = None
 
 
 class UsuarioEstadoActualizar(BaseModel):
     model_config = ConfigDict(
-        json_schema_extra={"examples": [{"estado": "Activo"}, {"estado": "Inactivo"}]}
+        title="ActualizarEstadoUsuario",
+        json_schema_extra={"examples": [{"estado": "Activo"}, {"estado": "Inactivo"}]},
     )
 
     estado: Literal["Activo", "Inactivo"]
@@ -178,7 +184,7 @@ class UsuarioRespuesta(BaseModel):
     estado: str
     Rol_idRol: int
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, title="RespuestaUsuario")
 
 
 UserResponse = UsuarioRespuesta

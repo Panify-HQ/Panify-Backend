@@ -1,7 +1,9 @@
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from app.api.health import router as health_router
 from app.api.v1.router import api_router
+from app.main import app as application
 
 
 def test_openapi_operations_have_unique_rf_names_except_technical_routes():
@@ -92,3 +94,49 @@ def test_all_path_and_query_parameters_have_openapi_examples():
         assert placeholders <= path_parameters
 
     assert checked_parameters > 0
+
+
+def test_swagger_uses_light_theme_and_groups_password_recovery_under_auth():
+    response = TestClient(application).get("/docs")
+    openapi = application.openapi()
+
+    assert response.status_code == 200
+    assert "swagger-ui.css" in response.text
+    assert "background: #000" not in response.text
+    assert "/openapi.json" in response.text
+    assert [tag["name"] for tag in openapi["tags"]] == [
+        "Health",
+        "Auth",
+        "Users",
+        "Orders",
+        "Receipts",
+        "Inventory",
+        "Deliveries",
+        "Uploads",
+        "Notifications",
+    ]
+
+    for path in (
+        "/api/v1/auth/forgot-password",
+        "/api/v1/auth/verify-reset-code",
+        "/api/v1/auth/reset-password",
+    ):
+        assert openapi["paths"][path]["post"]["tags"] == ["Auth"]
+
+    schemas = openapi["components"]["schemas"]
+    assert schemas["ClientePerfilCrear"]["title"] == "CrearPerfilCliente"
+    assert schemas["PanaderoPerfilCrear"]["title"] == "CrearPerfilPanadero"
+    assert schemas["DomiciliarioPerfilCrear"]["title"] == "CrearPerfilDomiciliario"
+    assert schemas["DeliveryQueueResponse"]["title"] == "RespuestaColaEntregas"
+    assert schemas["HTTPValidationError"]["title"] == "ErrorValidacionHTTP"
+
+    for path_item in openapi["paths"].values():
+        for method, operation in path_item.items():
+            if method in {"get", "post", "put", "patch", "delete"}:
+                assert operation.get("summary")
+                assert operation.get("description")
+                assert all(
+                    response["description"]
+                    not in {"Successful Response", "Validation Error"}
+                    for response in operation.get("responses", {}).values()
+                )

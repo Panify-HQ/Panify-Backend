@@ -8,6 +8,7 @@ from app.services.inventory import calcular_estado_stock, inventario_de, stock_d
 
 class ProductoCrear(BaseModel):
     model_config = ConfigDict(
+        title="CrearProducto",
         json_schema_extra={
             "examples": [
                 {
@@ -29,9 +30,9 @@ class ProductoCrear(BaseModel):
                     "precio": 2500,
                     "stockInicial": 30,
                     "categoria": "Galletería",
-                }
+                },
             ]
-        }
+        },
     )
 
     nombre: str = Field(min_length=1, max_length=250)
@@ -43,6 +44,26 @@ class ProductoCrear(BaseModel):
 
 
 class ProductoActualizar(BaseModel):
+    model_config = ConfigDict(
+        title="ActualizarProducto",
+        json_schema_extra={
+            "examples": [
+                {
+                    "nombre": "Pan campesino integral",
+                    "stock": 25,
+                    "stockMinimo": 5,
+                },
+                {"precio": 4800, "categoria": "Panadería"},
+                {
+                    "imagenUrl": (
+                        "https://res.cloudinary.com/demo/image/upload/"
+                        "panify/productos/pan.jpg"
+                    )
+                },
+            ]
+        },
+    )
+
     nombre: Optional[str] = Field(default=None, min_length=1, max_length=250)
     categoria: Optional[str] = Field(default=None, max_length=250)
     precio: Optional[float] = Field(default=None, gt=0)
@@ -52,6 +73,8 @@ class ProductoActualizar(BaseModel):
 
 
 class ProductoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True, title="RespuestaProducto")
+
     id: int
     nombre: Optional[str]
     precio: Optional[float]
@@ -63,16 +86,17 @@ class ProductoOut(BaseModel):
     estado: Optional[str]
     imagenUrl: str | None
 
-    model_config = {"from_attributes": True}
-
 
 class ItemDescuento(BaseModel):
+    model_config = ConfigDict(title="ItemDescuentoStock")
+
     id: int
     cantidad: int = Field(gt=0)
 
 
 class DescuentoIn(BaseModel):
     model_config = ConfigDict(
+        title="SolicitudDescuentoStock",
         json_schema_extra={
             "examples": [
                 {
@@ -87,11 +111,35 @@ class DescuentoIn(BaseModel):
                     ],
                 },
             ]
-        }
+        },
     )
 
     idPedido: int
     productos: list[ItemDescuento] = Field(min_length=1)
+
+
+class ProductAvailabilityResponse(BaseModel):
+    model_config = ConfigDict(
+        title="RespuestaDisponibilidadProducto",
+        json_schema_extra={"examples": [{"disponible": True}, {"disponible": False}]},
+    )
+
+    disponible: bool
+
+
+class StockDeductionResponse(BaseModel):
+    model_config = ConfigDict(
+        title="RespuestaDescuentoStock",
+        json_schema_extra={
+            "examples": [
+                {"idPedido": 101, "estado": "Descontado"},
+                {"idPedido": 102, "estado": "Descontado"},
+            ]
+        },
+    )
+
+    idPedido: int
+    estado: str
 
 
 def a_producto_out(p: Productos) -> ProductoOut:

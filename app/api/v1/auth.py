@@ -28,7 +28,7 @@ from app.services.user_service import (
     UserServiceError,
 )
 
-router = APIRouter(prefix="/auth", tags=["Autenticación"])
+router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
 class AuthenticationError(Exception):
@@ -40,9 +40,7 @@ def authenticate_user(
     email: str,
     password: str,
 ) -> tuple[str, int]:
-    user = db.scalar(
-        select(Usuario).where(Usuario.correo == email.strip().lower())
-    )
+    user = db.scalar(select(Usuario).where(Usuario.correo == email.strip().lower()))
 
     if user is None or not verify_password(password, user.contrasena):
         raise AuthenticationError
@@ -64,13 +62,14 @@ def authenticate_user(
     "/login",
     response_model=TokenResponse,
     summary="RF-001.2 - Iniciar sesión",
+    description="Autentica al usuario y devuelve un token de acceso tipo bearer.",
     operation_id="rf_001_2_iniciar_sesion",
 )
 def login(
     data: LoginRequest = Body(
         openapi_examples=build_openapi_examples(
             LoginRequest,
-            {"iniciar_sesion": "Credenciales de inicio de sesión"},
+            {"iniciar_sesion": "Credenciales válidas para iniciar sesión"},
         )
     ),
     db: Session = Depends(get_db),
@@ -96,6 +95,7 @@ def login(
     "/me",
     response_model=UserResponse,
     summary="RF-002.5 - Perfil personal autenticado",
+    description="Devuelve el perfil del usuario autenticado.",
     operation_id="rf_002_5_perfil_personal",
 )
 def get_my_profile(
@@ -110,6 +110,7 @@ def get_my_profile(
     "/me",
     response_model=UserResponse,
     summary="RF-002.5 - Actualizar perfil personal autenticado",
+    description="Actualiza los datos del perfil del usuario autenticado. No permite cambiar el rol.",
     operation_id="rf_002_5_actualizar_perfil_personal",
 )
 def update_my_profile(
@@ -117,9 +118,9 @@ def update_my_profile(
         openapi_examples=build_openapi_examples(
             UserUpdate,
             {
-                "actualizar_nombre": "Actualizar nombre personal",
-                "actualizar_contacto": "Actualizar correo y teléfono personales",
-                "actualizar_direccion": "Actualizar dirección personal",
+                "actualizar_nombre": "Actualizar el nombre personal",
+                "actualizar_contacto": "Actualizar el correo y el teléfono personales",
+                "actualizar_direccion": "Actualizar la dirección personal",
             },
         )
     ),
@@ -162,6 +163,7 @@ def update_my_profile(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Cerrar sesión",
+    description="Revoca el token bearer actual. No devuelve contenido.",
     operation_id="cerrar_sesion",
 )
 def logout(

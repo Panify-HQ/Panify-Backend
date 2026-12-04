@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
+from app.api.openapi_examples import build_openapi_examples
 from app.infrastructure.database.session import get_db
 from app.models.notificacion import Notificacion
 from app.models.usuario import Usuario
@@ -42,6 +43,7 @@ def _a_respuesta(notificacion: Notificacion) -> NotificationResponse:
     "",
     response_model=list[NotificationResponse],
     summary="RF-008.1 - Consultar notificaciones",
+    description="Devuelve las notificaciones activas del usuario autenticado.",
     operation_id="rf_008_1_listar_notificaciones",
 )
 def listar_notificaciones(
@@ -55,10 +57,19 @@ def listar_notificaciones(
     "/sync",
     response_model=list[NotificationResponse],
     summary="RF-008.2 - Sincronizar notificaciones",
+    description="Crea o actualiza las notificaciones activas del usuario autenticado y desactiva las que no se incluyan en la lista enviada.",
     operation_id="rf_008_2_sincronizar_notificaciones",
 )
 def sincronizar_notificaciones(
-    data: NotificationSyncRequest,
+    data: NotificationSyncRequest = Body(
+        openapi_examples=build_openapi_examples(
+            NotificationSyncRequest,
+            {
+                "alertas_stock": "Sincronizar notificaciones de inventario",
+                "actualizaciones_pedido": "Sincronizar notificaciones de pedidos",
+            },
+        )
+    ),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user),
 ):
@@ -100,6 +111,7 @@ def sincronizar_notificaciones(
     "/{clave}/read",
     response_model=NotificationResponse,
     summary="RF-008.3 - Marcar notificación como leída",
+    description="Marca como leída una notificación activa del usuario autenticado.",
     operation_id="rf_008_3_marcar_notificacion_leida",
 )
 def marcar_notificacion_leida(
@@ -107,8 +119,8 @@ def marcar_notificacion_leida(
         min_length=1,
         max_length=191,
         openapi_examples={
-            "pedido": {
-                "summary": "Clave de notificación",
+            "notificacion_pedido": {
+                "summary": "Clave de notificación de pedido",
                 "value": "pedido-101",
             }
         },
@@ -140,6 +152,7 @@ def marcar_notificacion_leida(
     "/read-all",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="RF-008.4 - Marcar todas las notificaciones como leídas",
+    description="Marca como leídas todas las notificaciones no eliminadas del usuario autenticado.",
     operation_id="rf_008_4_marcar_todas_leidas",
 )
 def marcar_todas_leidas(
@@ -162,6 +175,7 @@ def marcar_todas_leidas(
     "/{clave}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="RF-008.5 - Eliminar notificación",
+    description="Elimina una notificación del usuario autenticado. Si la operación es exitosa, no devuelve contenido.",
     operation_id="rf_008_5_eliminar_notificacion",
 )
 def eliminar_notificacion(
@@ -169,8 +183,8 @@ def eliminar_notificacion(
         min_length=1,
         max_length=191,
         openapi_examples={
-            "pedido": {
-                "summary": "Clave de notificación",
+            "notificacion_pedido": {
+                "summary": "Clave de notificación de pedido",
                 "value": "pedido-101",
             }
         },

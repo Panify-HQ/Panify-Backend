@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(
+        title="SolicitudInicioSesion",
         json_schema_extra={
             "examples": [
                 {
@@ -12,7 +13,7 @@ class LoginRequest(BaseModel):
                     "password": "PanifyDemo2026!",
                 }
             ]
-        }
+        },
     )
 
     email: EmailStr
@@ -20,6 +21,8 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
+    model_config = ConfigDict(title="RespuestaToken")
+
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int

@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.models.usuario import Usuario
 
 
-router = APIRouter(prefix="/uploads", tags=["uploads"])
+router = APIRouter(prefix="/uploads", tags=["Uploads"])
 PRODUCT_IMAGE_FOLDER = "panify/productos"
 PROFILE_IMAGE_FOLDER = "panify/perfiles"
 IMAGE_UPLOAD_PRESET = "panify-productos"
@@ -17,6 +17,8 @@ ROLES_GESTION = ("Administrador", "Panadero", "Superadmin")
 
 
 class CloudinarySignatureOut(BaseModel):
+    model_config = {"title": "FirmaCargaCloudinary"}
+
     cloudName: str
     apiKey: str
     timestamp: int
@@ -59,12 +61,8 @@ def _crear_firma_carga(
             )
         params["upload_preset"] = upload_preset
 
-    signed_params = "&".join(
-        f"{key}={value}" for key, value in sorted(params.items())
-    )
-    signature = hashlib.sha1(
-        f"{signed_params}{api_secret}".encode("utf-8")
-    ).hexdigest()
+    signed_params = "&".join(f"{key}={value}" for key, value in sorted(params.items()))
+    signature = hashlib.sha1(f"{signed_params}{api_secret}".encode("utf-8")).hexdigest()
 
     return CloudinarySignatureOut(
         cloudName=cloud_name,
@@ -80,6 +78,7 @@ def _crear_firma_carga(
     "/cloudinary-signature",
     response_model=CloudinarySignatureOut,
     summary="RF-003.8 - Firmar carga de imagen de producto",
+    description="Devuelve una firma temporal de Cloudinary para que el personal autorizado cargue la imagen de un producto.",
     operation_id="rf_003_8_firmar_carga_imagen_producto",
 )
 def firmar_carga_cloudinary(
@@ -98,6 +97,7 @@ def firmar_carga_cloudinary(
     "/cloudinary-signature/profile",
     response_model=CloudinarySignatureOut,
     summary="RF-002.6 - Firmar carga de foto de perfil",
+    description="Devuelve una firma temporal de Cloudinary vinculada a la carpeta de fotos de perfil del usuario autenticado.",
     operation_id="rf_002_6_firmar_carga_foto_perfil",
 )
 def firmar_carga_foto_perfil(

@@ -199,7 +199,7 @@ class UserService:
                 )
 
             for field, value in changes.items():
-                if value is None:
+                if value is None and field != "fotoPerfilUrl":
                     raise UserServiceError(f"{field} no puede ser nulo.")
                 if isinstance(value, str):
                     value = value.strip()

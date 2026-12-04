@@ -19,9 +19,11 @@ from app.models.inventarios import Inventarios
 from app.models.pedidos import Pedido
 from app.models.productos import Productos
 from app.models.roles import Rol
+from app.models.rutasEntrega import RutaEntrega
 from app.models.usuario import Usuario
 from app.schemas.order import (
     OrderCreate,
+    OrderDetailResponse,
     OrderProductCreate,
     OrderState,
     OrderStatusUpdate,
@@ -458,6 +460,57 @@ def test_superadmin_can_view_and_update_order_status(db):
 
     assert updated["estadoPedido"] == OrderState.EN_PREPARACION.value
     assert detail["estadoPedido"] == OrderState.EN_PREPARACION.value
+    assert detail["ruta_entrega"] is None
+
+
+def test_order_detail_returns_assigned_delivery_route(db):
+    superadmin = add_user(
+        db,
+        user_id=48,
+        role_id=1,
+        role_name=UserRole.SUPERADMIN.value,
+    )
+    add_user(
+        db,
+        user_id=49,
+        role_id=5,
+        role_name=UserRole.CLIENTE.value,
+        customer_id=28,
+    )
+    add_user(
+        db,
+        user_id=50,
+        role_id=4,
+        role_name=UserRole.DOMICILIARIO.value,
+        courier_id=50,
+    )
+    db.add(
+        Productos(
+            idProducto=1,
+            nombre="Pan de prueba",
+            precio=1250.5,
+            estado="Disponible",
+            descripcion="Producto de prueba",
+        )
+    )
+    db.flush()
+    order = add_order(db, order_id=41, customer_id=28, product_id=1)
+    route = RutaEntrega(
+        idRutasEntrega=7,
+        pedido_idPedido=order.idPedido,
+        domiciliarios_idDomiciliario=50,
+        urlRutaGoogle="https://maps.google.com/?q=Calle+28",
+    )
+    db.add(route)
+    db.commit()
+
+    detail = OrderService.get_order_detail(db, order.idPedido, superadmin)
+
+    assert detail["ruta_entrega"] == {
+        "idRutasEntrega": 7,
+        "urlRutaGoogle": "https://maps.google.com/?q=Calle+28",
+    }
+    assert OrderDetailResponse.model_validate(detail).ruta_entrega is not None
 
 
 def test_superadmin_can_use_all_order_endpoints_through_api(monkeypatch):

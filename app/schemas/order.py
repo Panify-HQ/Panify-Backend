@@ -120,12 +120,9 @@ class OrderReceiptInfo(OrderSchema):
     fechaEmision: datetime
 
 
-class OrderRouteStopInfo(OrderSchema):
-    idRutasParada: int
+class OrderRouteInfo(OrderSchema):
     idRutasEntrega: int
-    ordenEntrega: int
-    estadoParada: str
-    urlRutaGoogle: str | None
+    urlRutaGoogle: str
 
 
 class OrderDetailResponse(OrderSchema):
@@ -137,7 +134,7 @@ class OrderDetailResponse(OrderSchema):
     domiciliario: OrderCourierInfo | None
     detalles_pedido: list[OrderProductLine]
     recibo: OrderReceiptInfo | None
-    paradas_ruta: list[OrderRouteStopInfo]
+    ruta_entrega: OrderRouteInfo | None
     total: Decimal
 
 

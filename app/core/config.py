@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # Configuración JWT
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

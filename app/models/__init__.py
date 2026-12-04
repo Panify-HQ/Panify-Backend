@@ -12,6 +12,7 @@ from app.models.roles import Rol
 from app.models.rutasEntrega import RutaEntrega
 from app.models.usuario import Usuario
 from app.models.codigo_restablecimiento import CodigoRestablecimiento
+from app.models.notificacion import Notificacion
 __all__ = [
     "Cliente",
     "DetallePedido",
@@ -26,5 +27,6 @@ __all__ = [
     "Rol",
     "RutaEntrega",
     "Usuario",
-    "CodigoRestablecimiento"
+    "CodigoRestablecimiento",
+    "Notificacion",
 ]

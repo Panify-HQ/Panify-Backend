@@ -149,7 +149,7 @@ Para activar la función:
    CLOUDINARY_UPLOAD_PRESET=panify-productos
    ```
 
-3. Aplica la migración de productos y reinicia el backend:
+3. Aplica las migraciones pendientes y reinicia el backend:
 
    ```bash
    alembic upgrade head
@@ -160,6 +160,15 @@ La respuesta del endpoint firmado contiene `cloudName`, `apiKey`, `timestamp`,
 URL segura de Cloudinary en `productos.imagenUrl`, y la incluye como `imagenUrl`
 en las respuestas de inventario. Si faltan credenciales o el preset no coincide,
 el endpoint responde `503`.
+
+Las fotos de perfil usan las mismas credenciales, pero no requieren preset.
+Cada usuario autenticado solicita una firma con
+`POST /api/v1/uploads/cloudinary-signature/profile`; la carpeta queda limitada a
+`panify/perfiles/{idUsuario}`. Después de subir el archivo a Cloudinary, el
+frontend guarda el `secure_url` recibido enviándolo como `fotoPerfilUrl` a
+`PATCH /api/v1/auth/me`. La URL también se devuelve en `GET /api/v1/auth/me`.
+No se requieren variables adicionales en `.env`; la firma de la carga incluye la
+carpeta específica del usuario.
 
 ### Pedidos
 

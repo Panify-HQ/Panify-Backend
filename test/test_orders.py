@@ -100,7 +100,7 @@ def add_product(
         idProducto=product_id,
         nombre=f"Pan {product_id}",
         precio=price,
-        estado="ACTIVO",
+        estado="Disponible",
         descripcion="Producto de prueba",
     )
     db.add(product)

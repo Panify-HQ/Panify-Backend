@@ -258,7 +258,7 @@ class OrderService:
             prices: dict[int, Decimal] = {}
             for product_id in product_order:
                 product = products_by_id[product_id]
-                if product.estado != "ACTIVO":
+                if product.estado != "Disponible":
                     raise OrderInvalidError(
                         f"El producto {product.nombre or product_id} no está activo."
                     )

@@ -16,10 +16,12 @@ from app.models import (
     Pedido,
     Productos,
     Recibos,
+    RevokedToken,
     Rol,
     RutaEntrega,
-    RutaParada,
     Usuario,
+    CodigoRestablecimiento,
+    Notificacion,
 )
 
 config = context.config

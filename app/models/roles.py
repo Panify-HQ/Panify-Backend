@@ -12,4 +12,4 @@ class Rol(Base):
 
     nombre: Mapped[str] = mapped_column(String(45), nullable=False, unique=True)
 
-    usuarios: Mapped[list["Usuario"]] = relationship(back_populates="rol")
+    usuarios: Mapped[list["Usuario"]] = relationship("Usuario", back_populates="rol")

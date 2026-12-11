@@ -3,20 +3,28 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.session import get_db
+from app.schemas.health import HealthResponse, ReadinessResponse
 
 router = APIRouter(tags=["Health"])
 
 
-@router.get("/health", summary="Verificar que la API está activa")
-def health_check() -> dict[str, str]:
-    return {"status": "ok", "service": "panify-api"}
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Verificar que la API está activa",
+    description="Confirma que el proceso de la API está en ejecución.",
+)
+def health_check() -> HealthResponse:
+    return HealthResponse(status="ok", service="panify-api")
 
 
 @router.get(
     "/health/ready",
+    response_model=ReadinessResponse,
     summary="Verificar que la API puede comunicarse con MySQL",
+    description="Comprueba que la API puede consultar correctamente la base de datos MySQL.",
 )
-def readiness_check(db: Session = Depends(get_db)) -> dict[str, str]:
+def readiness_check(db: Session = Depends(get_db)) -> ReadinessResponse:
     try:
         db.execute(text("SELECT 1"))
     except Exception as exc:
@@ -26,4 +34,4 @@ def readiness_check(db: Session = Depends(get_db)) -> dict[str, str]:
             detail="Base de datos no disponible",
         ) from exc
 
-    return {"status": "ready", "database": "connected"}
+    return ReadinessResponse(status="ready", database="connected")

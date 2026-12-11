@@ -12,15 +12,15 @@ from app.api.dependencies import get_current_user
 from app.api.v1.router import api_router
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import get_db
-from app.models.cliente import Cliente
-from app.models.detalle_pedido import DetallePedido
+from app.models.clientes import Cliente
+from app.models.detalle_pedidos import DetallePedido
 from app.models.domiciliario import Domiciliario
 from app.models.inventarios import Inventarios
 from app.models.pedidos import Pedido
 from app.models.productos import Productos
 from app.models.roles import Rol
 from app.models.rutasEntrega import RutaEntrega
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.order import (
     OrderCreate,
     OrderDetailResponse,

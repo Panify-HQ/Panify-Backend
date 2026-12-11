@@ -6,7 +6,7 @@ from app.api.dependencies import get_current_user
 from app.api.openapi_examples import build_openapi_examples
 from app.infrastructure.database.session import get_db
 from app.models.notificacion import Notificacion
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.notification import (
     NotificationResponse,
     NotificationSyncRequest,

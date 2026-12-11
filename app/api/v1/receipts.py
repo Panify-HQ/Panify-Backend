@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.infrastructure.database.session import get_db
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.receipt import ReceiptDetail, ReceiptListResponse
 from app.services.receipt_service import (
     ReceiptConflictError,

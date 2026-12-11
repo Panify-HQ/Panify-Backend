@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.security import verify_access_token
 from app.infrastructure.database.session import get_db
 from app.models.revoked_token import RevokedToken
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 
 bearer_scheme = HTTPBearer(auto_error=False)
 

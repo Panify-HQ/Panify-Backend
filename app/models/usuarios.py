@@ -22,6 +22,8 @@ class Usuario(Base):
 
     telefono: Mapped[str] = mapped_column(String(15), nullable=False)
 
+    fotoPerfilUrl: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+
     estado: Mapped[str] = mapped_column(Enum("Activo", "Inactivo"), nullable=False)
 
     Rol_idRol: Mapped[int] = mapped_column(
@@ -49,3 +51,7 @@ class Usuario(Base):
     domiciliario: Mapped["Domiciliario | None"] = relationship(
         back_populates="usuarios"
     )
+
+    @property
+    def direccion(self) -> str | None:
+        return self.cliente.direccion if self.cliente is not None else None

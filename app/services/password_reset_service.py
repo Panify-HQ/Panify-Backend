@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import hash_password
 
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.models.codigo_restablecimiento import CodigoRestablecimiento
 
 from app.services.email_service import enviar_correo

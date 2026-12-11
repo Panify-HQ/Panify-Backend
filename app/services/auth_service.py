@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import create_access_token, verify_password
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 
 
 class AuthenticationError(Exception):

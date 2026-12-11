@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 
 
 class UserRepository:

@@ -17,7 +17,7 @@ from app.core.security import (
 )
 from app.infrastructure.database.session import get_db
 from app.models.revoked_token import RevokedToken
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.user import UserResponse, UserUpdate
 from app.services.cloudinary_service import ProfilePhotoCleanupError

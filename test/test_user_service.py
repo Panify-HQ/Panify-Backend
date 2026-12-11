@@ -3,11 +3,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.base import Base
-from app.models.cliente import Cliente
+from app.models.clientes import Cliente
 from app.models.domiciliario import Domiciliario
 from app.models.panaderos import Panadero
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.user import UserRole, UserResponse, UserUpdate, UsuarioCrear
 from app.services.user_service import (
     UserNotFoundError,

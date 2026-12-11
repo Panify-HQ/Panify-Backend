@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.api.dependencies import get_current_user
 from app.core.config import settings
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])

@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.api.v1 import users as users_api
 from app.infrastructure.database.base import Base
-from app.models.cliente import Cliente
+from app.models.clientes import Cliente
 from app.models.domiciliario import Domiciliario
 from app.models.panaderos import Panadero
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.user import UserRole, UsuarioCrear, UsuarioRespuesta
 from app.services.user_service import UserService
 from app.api.v1.users import registrar_usuario

@@ -6,13 +6,13 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.cliente import Cliente
-from app.models.detalle_pedido import DetallePedido
+from app.models.clientes import Cliente
+from app.models.detalle_pedidos import DetallePedido
 from app.models.domiciliario import Domiciliario
 from app.models.inventarios import Inventarios
 from app.models.pedidos import Pedido
 from app.models.productos import Productos
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.order import OrderCreate, OrderState, OrderStatusUpdate
 from app.schemas.user import UserRole
 

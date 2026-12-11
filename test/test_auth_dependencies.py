@@ -15,7 +15,7 @@ from app.core.security import create_access_token, hash_password
 from app.infrastructure.database.base import Base
 from app.models.revoked_token import RevokedToken
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.user import UserRole, UserUpdate
 
 

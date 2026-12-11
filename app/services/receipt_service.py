@@ -4,12 +4,12 @@ from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.cliente import Cliente
-from app.models.detalle_pedido import DetallePedido
+from app.models.clientes import Cliente
+from app.models.detalle_pedidos import DetallePedido
 from app.models.pedidos import Pedido
 from app.models.recibos import Recibos
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.user import UserRole
 
 

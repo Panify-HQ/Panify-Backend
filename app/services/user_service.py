@@ -8,11 +8,11 @@ from app.services.cloudinary_service import (
     ProfilePhotoCleanupError,
     delete_profile_photo_asset,
 )
-from app.models.cliente import Cliente
+from app.models.clientes import Cliente
 from app.models.domiciliario import Domiciliario
 from app.models.panaderos import Panadero
 from app.models.roles import Rol
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import UserCreate, UserRole, UserUpdate
 

@@ -1,5 +1,5 @@
-from app.models.cliente import Cliente
-from app.models.detalle_pedido import DetallePedido
+from app.models.clientes import Cliente
+from app.models.detalle_pedidos import DetallePedido
 from app.models.domiciliario import Domiciliario
 from app.models.inventarios import Inventarios
 from app.models.movimientos import Movimientos
@@ -10,7 +10,7 @@ from app.models.recibos import Recibos
 from app.models.revoked_token import RevokedToken
 from app.models.roles import Rol
 from app.models.rutasEntrega import RutaEntrega
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.models.codigo_restablecimiento import CodigoRestablecimiento
 from app.models.notificacion import Notificacion
 __all__ = [

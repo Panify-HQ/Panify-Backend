@@ -5,10 +5,10 @@ from urllib.parse import quote
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.cliente import Cliente
-from app.models.detalle_pedido import DetallePedido
+from app.models.clientes import Cliente
+from app.models.detalle_pedidos import DetallePedido
 from app.models.pedidos import Pedido
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.order import OrderState
 from app.schemas.user import UserRole
 from app.services.order_service import OrderService

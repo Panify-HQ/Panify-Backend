@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import bearer_scheme, get_current_user
 from app.api.openapi_examples import build_openapi_examples
 from app.infrastructure.database.session import get_db
-from app.models.usuario import Usuario
+from app.models.usuarios import Usuario
 from app.schemas.user import (
     UserRole,
     UserResponse,

@@ -286,6 +286,28 @@ def test_same_day_delivery_after_cutoff_is_rejected(db, monkeypatch):
     assert db.scalars(select(Pedido)).all() == []
 
 
+def test_order_creation_is_allowed_before_six_pm(db, monkeypatch):
+    now = datetime(2026, 11, 24, 17, 59)
+    customer = add_user(
+        db,
+        user_id=48,
+        role_id=5,
+        role_name=UserRole.CLIENTE.value,
+        customer_id=28,
+    )
+    add_product(db)
+    monkeypatch.setattr(OrderService, "_now", staticmethod(lambda: now))
+    data = OrderCreate(
+        listaProductos=[OrderProductCreate(idProducto=1, cantidad=1)],
+        fechaHoraEntregaEstimada=datetime(2026, 11, 25, 7, 0),
+    )
+
+    response = OrderService.create_order(db, data, customer)
+
+    assert db.get(Pedido, response["idPedido"]) is not None
+    assert len(db.scalars(select(DetallePedido)).all()) == 1
+
+
 def test_customer_cancellation_restores_stock_only_once(db):
     customer = add_user(
         db,
@@ -522,7 +544,7 @@ def test_superadmin_can_use_all_order_endpoints_through_api(monkeypatch):
     Base.metadata.create_all(engine)
     app = FastAPI()
     app.include_router(api_router, prefix="/api/v1")
-    now = datetime.now().replace(microsecond=0)
+    now = datetime(2026, 11, 24, 10, 0)
     monkeypatch.setattr(OrderService, "_now", staticmethod(lambda: now))
 
     with Session(engine) as db:
@@ -911,7 +933,9 @@ def test_order_api_requires_authentication_and_valid_pagination(db):
     assert invalid_quantity.status_code == 400
 
 
-def test_customer_order_api_uses_authenticated_customer_when_id_is_omitted():
+def test_customer_order_api_uses_authenticated_customer_when_id_is_omitted(
+    monkeypatch,
+):
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -920,6 +944,8 @@ def test_customer_order_api_uses_authenticated_customer_when_id_is_omitted():
     Base.metadata.create_all(engine)
     app = FastAPI()
     app.include_router(api_router, prefix="/api/v1")
+    now = datetime(2026, 11, 24, 10, 0)
+    monkeypatch.setattr(OrderService, "_now", staticmethod(lambda: now))
 
     with Session(engine) as db:
         app.dependency_overrides[get_db] = lambda: db
@@ -948,5 +974,50 @@ def test_customer_order_api_uses_authenticated_customer_when_id_is_omitted():
         assert response.status_code == 201
         order = db.get(Pedido, response.json()["idPedido"])
         assert order.cliente_idCliente == 22
+
+    engine.dispose()
+
+
+def test_order_api_rejects_creation_at_six_pm_in_bogota(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    app = FastAPI()
+    app.include_router(api_router, prefix="/api/v1")
+    now = datetime(2026, 11, 24, 18, 0)
+    monkeypatch.setattr(OrderService, "_now", staticmethod(lambda: now))
+
+    with Session(engine) as db:
+        customer = add_user(
+            db,
+            user_id=49,
+            role_id=5,
+            role_name=UserRole.CLIENTE.value,
+            customer_id=29,
+        )
+        add_product(db)
+        db.commit()
+        app.dependency_overrides[get_db] = lambda: db
+        app.dependency_overrides[get_current_user] = lambda: customer
+
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/orders",
+                json={
+                    "listaProductos": [{"idProducto": 1, "cantidad": 1}],
+                    "fechaHoraEntregaEstimada": "2026-11-25T07:00:00",
+                },
+            )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == (
+            "El horario de recepción de pedidos ha finalizado (límite: 6:00 PM)"
+        )
+        assert db.scalars(select(Pedido)).all() == []
+        assert db.scalars(select(DetallePedido)).all() == []
+        assert sum(db.scalars(select(Inventarios.stockActual)).all()) == 5
 
     engine.dispose()

@@ -1,6 +1,7 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
@@ -15,6 +16,11 @@ from app.models.usuario import Usuario
 from app.schemas.order import OrderCreate, OrderState, OrderStatusUpdate
 from app.schemas.user import UserRole
 
+ORDER_TIME_ZONE = ZoneInfo("America/Bogota")
+ORDER_CUTOFF_TIME = time(18, 0)
+CLOSED_ORDER_MESSAGE = (
+    "El horario de recepción de pedidos ha finalizado (límite: 6:00 PM)"
+)
 ACTIVE_STATES = (
     OrderState.PENDIENTE.value,
     OrderState.EN_PREPARACION.value,
@@ -53,13 +59,13 @@ class OrderConflictError(OrderServiceError):
 class OrderService:
     @staticmethod
     def _now() -> datetime:
-        return datetime.now()
+        return datetime.now(ORDER_TIME_ZONE).replace(tzinfo=None)
 
     @staticmethod
     def _server_datetime(value: datetime) -> datetime:
-        # La base usa DateTime sin zona; se normaliza al huso local del servidor.
+        # La base usa DateTime sin zona; los valores se guardan en hora de Bogotá.
         if value.tzinfo is not None and value.utcoffset() is not None:
-            return value.astimezone().replace(tzinfo=None)
+            return value.astimezone(ORDER_TIME_ZONE).replace(tzinfo=None)
         return value
 
     @staticmethod
@@ -188,6 +194,9 @@ class OrderService:
                 raise OrderInvalidError(
                     "Debes indicar el perfil de cliente del pedido."
                 )
+        now = OrderService._now()
+        if now.time() >= ORDER_CUTOFF_TIME:
+            raise OrderInvalidError(CLOSED_ORDER_MESSAGE)
         if not data.listaProductos:
             raise OrderInvalidError("El pedido debe contener al menos un producto.")
         if any(line.cantidad <= 0 for line in data.listaProductos):
@@ -195,7 +204,6 @@ class OrderService:
                 "La cantidad de cada producto debe ser mayor que cero."
             )
 
-        now = OrderService._now()
         estimated_delivery = OrderService._server_datetime(
             data.fechaHoraEntregaEstimada
         )
